@@ -1,5 +1,6 @@
 import { Check, FolderPlus } from "lucide-react";
 import { useState } from "react";
+import type { ReactNode } from "react";
 
 import { Alert } from "@/components/arc/alert/alert";
 import { Badge } from "@/components/arc/badge/badge";
@@ -10,11 +11,11 @@ import { Skeleton } from "@/components/arc/skeleton/skeleton";
 import { AddToListDialog } from "@/components/lists/add-to-list-dialog";
 import { useI18n } from "@/i18n/i18n";
 import type { LibraryStatus } from "@/utils/media";
-import { formatVote, tmdbImageUrl } from "@/utils/media";
+import { formatVote, seasonProgress, tmdbImageUrl } from "@/utils/media";
 
 import { LogSheet } from "./log-sheet";
+import { MarkEpisodesDialog } from "./mark-episodes-dialog";
 import { RemoveWantDialog } from "./remove-want-dialog";
-import { SeriesProgressSection } from "./series-progress-section";
 import {
   CastSection,
   CrewSection,
@@ -94,6 +95,7 @@ const TitleHero = ({
   statusError,
   title,
   voteAverage,
+  watchingAction,
   year,
 }: {
   backdropUrl: string | null;
@@ -111,6 +113,7 @@ const TitleHero = ({
   statusError: string | null;
   title: string;
   voteAverage: number;
+  watchingAction: ReactNode;
   year: number | null;
 }) => {
   const { locale, t } = useI18n();
@@ -151,28 +154,36 @@ const TitleHero = ({
         </header>
         <div className={styles.recording}>
           <div className={styles.actions}>
-            <Button size="lg" type="button" onClick={onLog}>
-              {t("title.watched")}
-            </Button>
+            {watchingAction}
             <Button
-              aria-haspopup={wantSaved ? "dialog" : undefined}
-              aria-pressed={wantSaved}
-              disabled={pendingStatus !== null}
-              loading={pendingStatus === "want" && !wantSaved}
               size="lg"
               type="button"
-              variant="secondary"
-              onClick={wantSaved ? onRemoveWant : onWant}
+              variant={watchingAction ? "secondary" : "primary"}
+              onClick={onLog}
             >
-              {wantSaved ? (
-                <>
-                  <Check aria-hidden="true" size={16} strokeWidth={1.75} />
-                  {t("title.inWantList")}
-                </>
-              ) : (
-                t("title.wantToWatch")
-              )}
+              {t("title.watched")}
             </Button>
+            {watchingAction && libraryStatus === "watching" ? null : (
+              <Button
+                aria-haspopup={wantSaved ? "dialog" : undefined}
+                aria-pressed={wantSaved}
+                disabled={pendingStatus !== null}
+                loading={pendingStatus === "want" && !wantSaved}
+                size="lg"
+                type="button"
+                variant="secondary"
+                onClick={wantSaved ? onRemoveWant : onWant}
+              >
+                {wantSaved ? (
+                  <>
+                    <Check aria-hidden="true" size={16} strokeWidth={1.75} />
+                    {t("title.inWantList")}
+                  </>
+                ) : (
+                  t("title.wantToWatch")
+                )}
+              </Button>
+            )}
             <Button
               aria-label={t("title.addToList")}
               size="lg"
@@ -250,6 +261,7 @@ export const TitlePage = ({ mediaType, tmdbId }: TitlePageProps) => {
   const page = useTitlePage(mediaType, tmdbId);
   const [listOpen, setListOpen] = useState(false);
   const [removeWantOpen, setRemoveWantOpen] = useState(false);
+  const progress = seasonProgress(page.seasons, page.watches);
 
   if (page.detailError) {
     return <TitleError error={page.detailError} onRetry={page.handleRetryDetail} />;
@@ -274,6 +286,21 @@ export const TitlePage = ({ mediaType, tmdbId }: TitlePageProps) => {
           statusError={page.statusError}
           title={page.title}
           voteAverage={page.voteAverage}
+          watchingAction={
+            page.isTv ? (
+              <MarkEpisodesDialog
+                disabled={page.pendingStatus !== null}
+                isWatching={page.libraryStatus === "watching"}
+                key={tmdbId}
+                progress={progress}
+                tmdbId={tmdbId}
+                watchesError={page.watchesError}
+                watchesPending={page.watchesPending}
+                onRetry={page.handleRetryWatches}
+                onTrack={page.handleEpisodeLogged}
+              />
+            ) : null
+          }
           year={page.year}
           onAddToList={() => {
             setListOpen(true);
@@ -287,18 +314,17 @@ export const TitlePage = ({ mediaType, tmdbId }: TitlePageProps) => {
         />
       )}
       {page.title === "" ? null : <ListsSection mediaType={mediaType} tmdbId={tmdbId} />}
-      {page.isTv ? (
-        <SeriesProgressSection
-          isPending={page.detailPending || page.watchesPending}
-          seasons={page.seasons}
-          tmdbId={tmdbId}
-          watches={page.watches}
-          onTrack={page.handleEpisodeLogged}
-        />
-      ) : null}
       <CrewSection creators={page.creators} credits={page.credits} isTv={page.isTv} />
       <CastSection credits={page.credits} isPending={page.creditsPending} />
-      {page.isTv ? <SeasonsSection seasons={page.seasons} /> : null}
+      {page.isTv ? (
+        <SeasonsSection
+          progress={progress}
+          seasons={page.seasons}
+          watchesError={page.watchesError}
+          watchesPending={page.watchesPending}
+          onRetry={page.handleRetryWatches}
+        />
+      ) : null}
       <WatchesSection
         isPending={page.watchesPending}
         watches={page.watches}

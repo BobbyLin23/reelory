@@ -96,6 +96,24 @@ export const regularSeasons = <T extends SeasonSummary>(seasons: readonly T[]): 
     .filter((season) => season.seasonNumber >= 1 && season.episodeCount > 0)
     .toSorted((left, right) => left.seasonNumber - right.seasonNumber);
 
+export const seasonProgress = <T extends SeasonSummary>(
+  seasons: readonly T[],
+  watches: readonly { episode: number | null; season: number | null }[],
+) => {
+  const progress = regularSeasons(seasons).map((season) => ({
+    ...season,
+    watched: new Set<number>(),
+  }));
+  const bySeason = new Map(progress.map((season) => [season.seasonNumber, season]));
+  for (const { episode, season } of watches) {
+    const group = season === null ? undefined : bySeason.get(season);
+    if (group !== undefined && episode !== null && episode >= 1 && episode <= group.episodeCount) {
+      group.watched.add(episode);
+    }
+  }
+  return progress;
+};
+
 export const seriesTotals = (
   seasons: readonly SeasonSummary[],
 ): { episodeCount: number; seasonCount: number } => {
@@ -108,10 +126,6 @@ export const seriesTotals = (
 
 export const formatEpisode = ({ episode, season }: EpisodePosition, locale: Locale): string =>
   translate(locale, "media.episodeShort", { episode, season });
-
-/** Orders episodes the way they air: by season first, then by episode. */
-export const compareEpisodes = (left: EpisodePosition, right: EpisodePosition): number =>
-  left.season === right.season ? left.episode - right.episode : left.season - right.season;
 
 /**
  * The episode after `progress`, rolling into the next season when the current
@@ -136,72 +150,6 @@ export const nextEpisode = (
   }
   const following = regular.find((season) => season.seasonNumber > progress.season);
   return following === undefined ? null : { episode: 1, season: following.seasonNumber };
-};
-
-/**
- * Every episode strictly after `progress` through `target`, resolved from TMDB's
- * season counts. A target at or behind the furthest watched episode yields an
- * empty list, so choosing an earlier episode never fills episodes implicitly.
- */
-export const episodesThrough = (
-  seasons: readonly SeasonSummary[],
-  progress: EpisodePosition | null,
-  target: EpisodePosition,
-): EpisodePosition[] => {
-  if (progress !== null && compareEpisodes(target, progress) <= 0) {
-    return [];
-  }
-  const regular = regularSeasons(seasons);
-  const targetSeason = regular.find((season) => season.seasonNumber === target.season);
-  if (targetSeason === undefined || target.episode > targetSeason.episodeCount) {
-    return [];
-  }
-  const episodes: EpisodePosition[] = [];
-  for (const season of regular) {
-    if (season.seasonNumber > target.season) {
-      break;
-    }
-    if (progress !== null && season.seasonNumber < progress.season) {
-      continue;
-    }
-    const from =
-      progress !== null && season.seasonNumber === progress.season ? progress.episode + 1 : 1;
-    const to = season.seasonNumber === target.season ? target.episode : season.episodeCount;
-    for (let episode = from; episode <= to; episode += 1) {
-      episodes.push({ episode, season: season.seasonNumber });
-    }
-  }
-  return episodes;
-};
-
-/** The furthest episode recorded for a title, which is what "watched through" shows. */
-export const furthestEpisode = (
-  watches: readonly { episode: number | null; season: number | null }[],
-): EpisodePosition | null => {
-  let furthest: EpisodePosition | null = null;
-  for (const watch of watches) {
-    if (watch.episode === null || watch.season === null) {
-      continue;
-    }
-    const position = { episode: watch.episode, season: watch.season };
-    if (furthest === null || compareEpisodes(position, furthest) > 0) {
-      furthest = position;
-    }
-  }
-  return furthest;
-};
-
-/** Distinct episodes watched, so a rewatch does not push progress past the bar. */
-export const watchedEpisodeCount = (
-  watches: readonly { episode: number | null; season: number | null }[],
-): number => {
-  const seen = new Set<string>();
-  for (const { episode, season } of watches) {
-    if (episode !== null && season !== null) {
-      seen.add(`${season}:${episode}`);
-    }
-  }
-  return seen.size;
 };
 
 export const toIsoDate = (date: Date): string => {

@@ -46,8 +46,10 @@ const useTitleQueries = (mediaType: "movie" | "tv", tmdbId: number) => {
     movie,
     posters: imagesQuery.data?.posters,
     refetchDetail: isTv ? tvQuery.refetch : movieQuery.refetch,
+    refetchWatches: watchesQuery.refetch,
     tv,
     watches: watchesQuery.data ?? [],
+    watchesError: watchesQuery.isLoadingError,
     watchesPending: watchesQuery.isPending,
   };
 };
@@ -76,10 +78,11 @@ const useTitleActions = ({
 
   const handleSaveStatus = async (status: LibraryStatus) => {
     if (title === "") {
-      return;
+      return false;
     }
     setPendingStatus(status);
     setStatusError(null);
+    let saved = false;
     try {
       await setStatus.mutateAsync({
         mediaType,
@@ -88,10 +91,12 @@ const useTitleActions = ({
         tmdbId,
       });
       await queryClient.invalidateQueries({ queryKey: orpc.library.list.key() });
+      saved = true;
     } catch {
       setStatusError(translate(locale, "errors.updateLibrary"));
     }
     setPendingStatus(null);
+    return saved;
   };
 
   const handleDeleteLog = async (id: string) => {
@@ -141,13 +146,8 @@ export const useTitlePage = (mediaType: "movie" | "tv", tmdbId: number) => {
   // series in the library and the whole-series choice still moves it out.
   const handleLogged = (watch: { season: number | null }) =>
     actions.handleSaveStatus(queries.isTv && watch.season !== null ? "watching" : "watched");
-  // The quick episode actions skip the form, so they add a series to Watching
-  // when it is new or still queued and otherwise leave the status alone.
-  const handleEpisodeLogged = async () => {
-    if (queries.libraryStatus === undefined || queries.libraryStatus === "want") {
-      await actions.handleSaveStatus("watching");
-    }
-  };
+  const handleEpisodeLogged = async () =>
+    queries.libraryStatus === "watching" || (await actions.handleSaveStatus("watching"));
 
   return {
     credits: queries.credits,
@@ -161,6 +161,7 @@ export const useTitlePage = (mediaType: "movie" | "tv", tmdbId: number) => {
     handleEpisodeLogged,
     handleLogged,
     handleRetryDetail: queries.refetchDetail,
+    handleRetryWatches: queries.refetchWatches,
     handleSaveStatus: actions.handleSaveStatus,
     isTv: queries.isTv,
     libraryStatus: queries.libraryStatus,
@@ -171,6 +172,7 @@ export const useTitlePage = (mediaType: "movie" | "tv", tmdbId: number) => {
     setLogOpen,
     statusError: actions.statusError,
     watches: queries.watches,
+    watchesError: queries.watchesError,
     watchesPending: queries.watchesPending,
     ...snapshot,
   };

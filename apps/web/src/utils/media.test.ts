@@ -1,21 +1,19 @@
 import { expect, test } from "bun:test";
 
 import {
-  episodesThrough,
   formatEpisode,
   formatRuntime,
   formatWatchDate,
-  furthestEpisode,
   isMediaType,
   librarySnapshot,
   nextEpisode,
   parseTmdbId,
   ratingToStars,
+  seasonProgress,
   seriesTotals,
   starsToRating,
   tmdbImageUrl,
   toIsoDate,
-  watchedEpisodeCount,
   yearFromDate,
 } from "./media";
 
@@ -82,6 +80,23 @@ test("counts only regular seasons with episodes, in airing order", () => {
   expect(formatEpisode({ episode: 2, season: 3 }, "en")).toBe("S3E2");
 });
 
+test("groups only explicitly watched episodes by regular season", () => {
+  const watches = [
+    { episode: 8, season: 1 },
+    { episode: 8, season: 1 },
+    { episode: 9, season: 1 },
+    { episode: 8, season: 3 },
+    { episode: 2, season: 3 },
+    { episode: 1, season: 0 },
+    { episode: 1, season: 2 },
+    { episode: null, season: null },
+  ];
+  expect(seasonProgress(seasons.toReversed(), watches)).toEqual([
+    { episodeCount: 8, seasonNumber: 1, watched: new Set([8]) },
+    { episodeCount: 10, seasonNumber: 3, watched: new Set([2, 8]) },
+  ]);
+});
+
 test("advances one episode, rolls into the next season, and stops at the last episode", () => {
   expect(nextEpisode(seasons, null)).toEqual({ episode: 1, season: 1 });
   expect(nextEpisode(seasons, { episode: 4, season: 1 })).toEqual({ episode: 5, season: 1 });
@@ -91,43 +106,4 @@ test("advances one episode, rolls into the next season, and stops at the last ep
   // Specials are not regular progress, so the next episode opens the series proper.
   expect(nextEpisode(seasons, { episode: 2, season: 0 })).toEqual({ episode: 1, season: 1 });
   expect(nextEpisode([], null)).toBeNull();
-});
-
-test("fills episodes from the furthest watched one through the target", () => {
-  expect(episodesThrough(seasons, { episode: 2, season: 1 }, { episode: 2, season: 3 })).toEqual([
-    { episode: 3, season: 1 },
-    { episode: 4, season: 1 },
-    { episode: 5, season: 1 },
-    { episode: 6, season: 1 },
-    { episode: 7, season: 1 },
-    { episode: 8, season: 1 },
-    { episode: 1, season: 3 },
-    { episode: 2, season: 3 },
-  ]);
-  expect(episodesThrough(seasons, null, { episode: 1, season: 3 })).toHaveLength(9);
-  // At or behind the furthest episode nothing is filled implicitly.
-  expect(episodesThrough(seasons, { episode: 2, season: 3 }, { episode: 2, season: 3 })).toEqual(
-    [],
-  );
-  expect(episodesThrough(seasons, { episode: 2, season: 3 }, { episode: 9, season: 1 })).toEqual(
-    [],
-  );
-  // An episode past the season's end or in a special season is not fillable.
-  expect(episodesThrough(seasons, null, { episode: 4, season: 1 })).toHaveLength(4);
-  expect(episodesThrough(seasons, null, { episode: 9, season: 1 })).toEqual([]);
-  expect(episodesThrough(seasons, null, { episode: 1, season: 0 })).toEqual([]);
-});
-
-test("reads the furthest episode and the distinct count from sparse watches", () => {
-  const watches = [
-    { episode: 9, season: 1 },
-    { episode: 2, season: 3 },
-    { episode: 9, season: 1 },
-    { episode: null, season: null },
-    { episode: 4, season: null },
-  ];
-  expect(furthestEpisode(watches)).toEqual({ episode: 2, season: 3 });
-  expect(watchedEpisodeCount(watches)).toBe(2);
-  expect(furthestEpisode([])).toBeNull();
-  expect(watchedEpisodeCount([])).toBe(0);
 });

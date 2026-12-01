@@ -3,15 +3,17 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, ListVideo } from "lucide-react";
 import { Link } from "react-router";
 
+import { Alert } from "@/components/arc/alert/alert";
 import { Avatar } from "@/components/arc/avatar/avatar";
 import { Badge } from "@/components/arc/badge/badge";
 import { Button } from "@/components/arc/button/button";
 import { ConfirmMorph } from "@/components/arc/confirm-morph/confirm-morph";
+import { Progress } from "@/components/arc/progress/progress";
 import { Rating } from "@/components/arc/rating/rating";
 import { Skeleton } from "@/components/arc/skeleton/skeleton";
 import { useI18n } from "@/i18n/i18n";
 import type { MessageKey } from "@/i18n/messages";
-import type { MediaType, ViewingMethod } from "@/utils/media";
+import type { MediaType, seasonProgress, ViewingMethod } from "@/utils/media";
 import {
   formatWatchDate,
   ratingToStars,
@@ -162,25 +164,57 @@ export const CastSection = ({
   );
 };
 
-export const SeasonsSection = ({ seasons }: { seasons: TmdbTvDetail["seasons"] }) => {
+export interface SeriesProgressProps {
+  progress: ReturnType<typeof seasonProgress<TmdbTvDetail["seasons"][number]>>;
+  watchesError: boolean;
+  watchesPending: boolean;
+  onRetry: () => Promise<unknown>;
+}
+
+export const SeasonsSection = ({
+  onRetry,
+  progress,
+  seasons,
+  watchesError,
+  watchesPending,
+}: SeriesProgressProps & { seasons: TmdbTvDetail["seasons"] }) => {
   const { t } = useI18n();
 
   if (seasons.length === 0) {
     return null;
   }
+  const watchedBySeason = new Map(progress.map(({ id, watched }) => [id, watched.size]));
   return (
     <section aria-labelledby="seasons-heading" className={styles.section}>
       <h2 className={styles.heading} id="seasons-heading">
         {t("title.seasons")}
       </h2>
+      {progress.length > 0 && watchesError ? (
+        <Alert title={t("series.loadError")} tone="danger">
+          <Button type="button" variant="secondary" onClick={onRetry}>
+            {t("common.tryAgain")}
+          </Button>
+        </Alert>
+      ) : null}
+      {progress.length > 0 && watchesPending ? (
+        <Skeleton label={t("series.loading")} lines={2} />
+      ) : null}
       <div className={styles.seasons}>
         {seasons.map((season) => {
           const year = yearFromDate(season.airDate);
+          const watched =
+            watchesPending || watchesError ? undefined : watchedBySeason.get(season.id);
           return (
             <article className={styles.season} key={season.id}>
-              <p className={styles.seasonName}>{season.name}</p>
+              {watched === undefined ? (
+                <p className={styles.seasonName}>{season.name}</p>
+              ) : (
+                <Progress label={season.name} max={season.episodeCount} showValue value={watched} />
+              )}
               <p className={styles.seasonMeta}>
-                {t("count.episodes", { count: season.episodeCount })}
+                {watched === undefined
+                  ? t("count.episodes", { count: season.episodeCount })
+                  : t("series.count", { total: season.episodeCount, watched })}
                 {year === null ? "" : ` · ${year}`}
               </p>
             </article>
