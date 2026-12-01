@@ -1,5 +1,7 @@
+import type { AppRouterClient } from "@reelory/api/routers/index";
 import type { TmdbSeasonDetail, TmdbTvDetail } from "@reelory/api/tmdb/schemas";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Cloud, Globe } from "lucide-react";
 import { useId, useState, useSyncExternalStore } from "react";
 
 import { BottomSheet } from "@/components/arc/bottom-sheet/bottom-sheet";
@@ -11,7 +13,6 @@ import { Select } from "@/components/arc/select/select";
 import { Textarea } from "@/components/arc/textarea/textarea";
 import { useI18n } from "@/i18n/i18n";
 import type { MessageKey, MessageParams } from "@/i18n/messages";
-import type { ViewingMethod } from "@/utils/media";
 import {
   VIEWING_METHODS,
   fromIsoDate,
@@ -27,16 +28,8 @@ import { WatchDateField } from "./watch-date-field";
 
 import styles from "./title-page.module.css";
 
-interface WatchLog {
-  episode: number | null;
-  id: string;
-  rating: number | null;
-  review: string | null;
-  season: number | null;
-  tags: string[];
-  viewingMethod: ViewingMethod | null;
-  watchedOn: string | null;
-}
+type WatchLog = Awaited<ReturnType<AppRouterClient["watch"]["list"]>>[number];
+type ViewingProvider = NonNullable<WatchLog["viewingProvider"]>;
 
 interface LogSheetProps {
   entry: WatchLog | null;
@@ -50,6 +43,18 @@ interface LogSheetProps {
 }
 
 const none = "none";
+
+const providers = [
+  { label: "Netflix", value: "netflix" },
+  { label: "Disney+", value: "disney-plus" },
+  { label: "Amazon Prime Video", value: "prime-video" },
+  { label: "Apple TV+", value: "apple-tv-plus" },
+  { label: "HBO Max", value: "hbo-max" },
+  { label: "Bilibili", value: "bilibili" },
+  { label: "YouTube", value: "youtube" },
+  { icon: Globe, label: "log.viewingProviderWebsite", value: "video-website" },
+  { icon: Cloud, label: "log.viewingProviderCloud", value: "cloud-storage" },
+] as const satisfies readonly { icon?: typeof Globe; label: string; value: ViewingProvider }[];
 
 const compactQuery = "(max-width: 639px)";
 const subscribeCompact = (change: () => void) => {
@@ -91,7 +96,10 @@ const LogForm = ({
   const [stars, setStars] = useState(() => ratingToStars(entry?.rating ?? null));
   const [review, setReview] = useState(() => entry?.review ?? "");
   const [tags, setTags] = useState<string[]>(() => entry?.tags ?? []);
-  const [viewingMethod, setViewingMethod] = useState(() => entry?.viewingMethod ?? none);
+  const [viewingMethod, setViewingMethod] = useState(() => entry?.viewingMethod ?? null);
+  const [viewingProvider, setViewingProvider] = useState(() =>
+    entry?.viewingMethod === "streaming" ? entry.viewingProvider : null,
+  );
   const [season, setSeason] = useState(() =>
     entry?.season === null || entry?.season === undefined ? none : String(entry.season),
   );
@@ -118,11 +126,15 @@ const LogForm = ({
   const episodeChosen = season === none ? episode === none : episode !== none;
   const canSave = episodeChosen && !pending;
   const methodOptions = [
-    { label: t("log.viewingMethodNone"), value: none },
-    ...VIEWING_METHODS.map((method) => ({
-      label: viewingMethodLabel(method, locale),
-      value: method,
-    })),
+    { label: t("log.viewingMethodNone"), method: null, value: none },
+    ...VIEWING_METHODS.filter((method) => method !== "other" || viewingMethod === "other").map(
+      (method) => ({
+        disabled: method === "other",
+        label: viewingMethodLabel(method, locale),
+        method,
+        value: method,
+      }),
+    ),
   ];
 
   const save = async () => {
@@ -136,12 +148,18 @@ const LogForm = ({
       review: review.trim() === "" ? null : review.trim(),
       season: season === none ? null : Number(season),
       tags,
-      viewingMethod: viewingMethod === none ? null : (viewingMethod as ViewingMethod),
+      viewingMethod,
+      viewingProvider,
       watchedOn: resolvedDate,
     };
     try {
       const saved = await (entry === null
-        ? logWatch.mutateAsync({ mediaType, tmdbId, ...fields })
+        ? logWatch.mutateAsync({
+            mediaType,
+            tmdbId,
+            ...fields,
+            viewingMethod: viewingMethod === "other" ? null : viewingMethod,
+          })
         : updateWatch.mutateAsync({ id: entry.id, ...fields }));
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: orpc.library.list.key() }),
@@ -186,9 +204,40 @@ const LogForm = ({
       <Select
         label={t("log.viewingMethodLabel")}
         options={methodOptions}
-        value={viewingMethod}
-        onValueChange={setViewingMethod}
+        value={viewingMethod ?? none}
+        onValueChange={(value) => {
+          const method = methodOptions.find((option) => option.value === value)?.method ?? null;
+          setViewingMethod(method);
+          if (method !== "streaming") {
+            setViewingProvider(null);
+          }
+        }}
       />
+      {viewingMethod === "streaming" && (
+        <Select
+          label={t("log.viewingProviderLabel")}
+          options={[
+            { label: t("log.viewingMethodNone"), value: none },
+            ...providers.map((provider) => {
+              if ("icon" in provider) {
+                const Icon = provider.icon;
+                return { icon: <Icon />, label: t(provider.label), value: provider.value };
+              }
+              return {
+                icon: <img alt="" src={`/viewing-providers/${provider.value}.svg`} />,
+                label: provider.label,
+                value: provider.value,
+              };
+            }),
+          ]}
+          value={viewingProvider ?? none}
+          onValueChange={(value) => {
+            setViewingProvider(
+              providers.find((provider) => provider.value === value)?.value ?? null,
+            );
+          }}
+        />
+      )}
       <Textarea
         description={t("log.reviewDescription")}
         label={t("log.reviewLabel")}

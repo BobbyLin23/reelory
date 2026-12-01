@@ -7,6 +7,18 @@ export const LIBRARY_STATUSES = ["want", "watching", "watched"] as const;
 
 export const VIEWING_METHODS = ["cinema", "streaming", "tv", "physical", "other"] as const;
 
+export const VIEWING_PROVIDERS = [
+  "netflix",
+  "disney-plus",
+  "prime-video",
+  "apple-tv-plus",
+  "hbo-max",
+  "bilibili",
+  "youtube",
+  "video-website",
+  "cloud-storage",
+] as const;
+
 export type MediaType = (typeof MEDIA_TYPES)[number];
 
 export type LibraryStatus = (typeof LIBRARY_STATUSES)[number];
@@ -72,6 +84,7 @@ export const watchEntries = sqliteTable(
     tmdbId: integer("tmdb_id").notNull(),
     userId: text("user_id").notNull(),
     viewingMethod: text("viewing_method", { enum: VIEWING_METHODS }),
+    viewingProvider: text("viewing_provider", { enum: VIEWING_PROVIDERS }),
     watchedOn: text("watched_on"),
   },
   (table) => [

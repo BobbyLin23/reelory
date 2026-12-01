@@ -1,0 +1,1 @@
+ALTER TABLE `watch_entries` ADD `viewing_provider` text;

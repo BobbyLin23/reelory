@@ -65,6 +65,21 @@
 .valueText > [data-placeholder] {
   color: var(--text-muted);
 }
+.optionIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-inline-end: var(--space-2);
+  vertical-align: middle;
+}
+.optionIcon > :is(img, svg) {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
 .srOnly {
   position: absolute;
   width: 1px;

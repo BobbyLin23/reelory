@@ -33,9 +33,12 @@ let db: Context["db"];
 
 beforeAll(async () => {
   const d1 = await miniflare.getD1Database("DB");
-  const migrations = ["20261119121921_melodic_satana", "20261125094326_quick_giant_man"].map(
-    (directory) =>
-      Bun.file(new URL(`../../../db/src/migrations/${directory}/migration.sql`, import.meta.url)),
+  const migrations = [
+    "20261119121921_melodic_satana",
+    "20261125094326_quick_giant_man",
+    "20261201020017_viewing_provider",
+  ].map((directory) =>
+    Bun.file(new URL(`../../../db/src/migrations/${directory}/migration.sql`, import.meta.url)),
   );
   const statements = (await Promise.all(migrations.map((migration) => migration.text()))).flatMap(
     (sql) => sql.split("--> statement-breakpoint").map((statement) => statement.trim()),
@@ -285,6 +288,34 @@ test("logs rewatches independently and lets only the owner edit or delete a watc
   expect(await alice.library.list()).toEqual([libraryEntry]);
 });
 
+test("reopens streaming providers and clears them when the method changes or is cleared", async () => {
+  const client = rpc("watch-provider");
+  const { id } = await client.watch.log({
+    ...movie,
+    viewingMethod: "streaming",
+    viewingProvider: "netflix",
+  });
+  expect(await client.watch.list(movie)).toMatchObject([
+    { id, viewingMethod: "streaming", viewingProvider: "netflix" },
+  ]);
+
+  await client.watch.update({ id, viewingMethod: "cinema" });
+  expect(await client.watch.list(movie)).toMatchObject([
+    { id, viewingMethod: "cinema", viewingProvider: null },
+  ]);
+  await client.watch.update({ id, viewingMethod: "streaming", viewingProvider: "cloud-storage" });
+  expect(await client.watch.list(movie)).toMatchObject([
+    { id, viewingMethod: "streaming", viewingProvider: "cloud-storage" },
+  ]);
+  await client.watch.update({ id, viewingMethod: null });
+  expect(await client.watch.list(movie)).toMatchObject([
+    { id, viewingMethod: null, viewingProvider: null },
+  ]);
+  await expect(client.watch.update({ id, viewingMethod: "other" })).rejects.toMatchObject({
+    code: "BAD_REQUEST",
+  });
+});
+
 test("lists the user's own labels once each, most used first", async () => {
   const alice = rpc("labels-alice");
   const bob = rpc("labels-bob");
@@ -379,6 +410,9 @@ test("rejects invalid status, watch dates, ratings, and inconsistent episode fie
     client.watch.log({ ...tv, episode: 1 }),
     // @ts-expect-error Exercise an unknown method at the RPC boundary.
     client.watch.log({ ...movie, viewingMethod: "imax" }),
+    // @ts-expect-error Exercise a retired method at the RPC boundary.
+    client.watch.log({ ...movie, viewingMethod: "other" }),
+    client.watch.log({ ...movie, viewingMethod: "tv", viewingProvider: "netflix" }),
     client.watch.log({ ...movie, tags: ["ok", ""] }),
     client.watch.log({ ...movie, tags: Array.from({ length: 21 }, (_, i) => `tag-${i}`) }),
     client.watch.markThrough({ ...movie, episodes: [{ episode: 1, season: 1 }] }),
@@ -404,7 +438,7 @@ test("rejects invalid status, watch dates, ratings, and inconsistent episode fie
   }
 });
 
-test("adds viewing method and tags without touching existing watches", async () => {
+test("adds watch details without touching existing watches or retiring stored Other values", async () => {
   const legacy = new Miniflare(
     convertV4MiniflareOptions({
       d1Databases: ["DB"],
@@ -450,6 +484,23 @@ test("adds viewing method and tags without touching existing watches", async () 
       review: "Legacy review",
       tags: "[]",
       viewing_method: null,
+      watched_on: "2020-01-01",
+    });
+    await d1
+      .prepare(
+        "UPDATE watch_entries SET viewing_method = 'other', tags = '[\"legacy\"]' WHERE id = ?",
+      )
+      .bind("legacy-watch")
+      .run();
+    await run("20261201020017_viewing_provider");
+    expect(
+      await d1.prepare("SELECT * FROM watch_entries WHERE id = 'legacy-watch'").first(),
+    ).toMatchObject({
+      rating: 8,
+      review: "Legacy review",
+      tags: '["legacy"]',
+      viewing_method: "other",
+      viewing_provider: null,
       watched_on: "2020-01-01",
     });
   } finally {

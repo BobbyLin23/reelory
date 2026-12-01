@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import { VIEWING_METHODS, watchEntries } from "@reelory/db/schema";
+import { VIEWING_METHODS, VIEWING_PROVIDERS, watchEntries } from "@reelory/db/schema";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 
@@ -17,11 +17,17 @@ const watchFields = z.object({
   season: z.int().nonnegative().nullish(),
   tags: z.array(tag).max(MAX_TAGS).nullish(),
   viewingMethod: z.enum(VIEWING_METHODS).nullish(),
+  viewingProvider: z.enum(VIEWING_PROVIDERS).nullish(),
   watchedOn: z.iso.date().nullish(),
 });
 
 const pairedEpisode = ({ season, episode }: z.infer<typeof watchFields>) =>
   (typeof season === "number") === (typeof episode === "number");
+
+const validProvider = ({ viewingMethod, viewingProvider }: z.infer<typeof watchFields>) =>
+  viewingProvider === undefined || viewingProvider === null || viewingMethod === "streaming";
+
+const providerError = { message: "A viewing provider requires the streaming method." };
 
 const ownedWatch = (id: string, userId: string) =>
   and(eq(watchEntries.id, id), eq(watchEntries.userId, userId));
@@ -86,6 +92,8 @@ export const watchRouter = {
     .input(
       titleKey
         .extend(watchFields.shape)
+        .extend({ viewingMethod: z.enum(VIEWING_METHODS).exclude(["other"]).nullish() })
+        .refine(validProvider, providerError)
         .refine(pairedEpisode, { message: "Provide both season and episode, or neither." })
         .refine(({ mediaType, season }) => mediaType === "tv" || typeof season !== "number", {
           message: "Only TV watches can have a season and episode.",
@@ -174,6 +182,7 @@ export const watchRouter = {
     .input(
       watchFields
         .extend({ id: z.uuid() })
+        .refine(validProvider, providerError)
         .refine(
           ({ season, episode }) =>
             pairedEpisode({ episode, season }) &&
@@ -183,35 +192,42 @@ export const watchRouter = {
           },
         )
         .refine(
-          ({ episode, rating, review, season, tags, viewingMethod, watchedOn }) =>
-            [episode, rating, review, season, tags, viewingMethod, watchedOn].some(
-              (value) => value !== undefined,
-            ),
+          ({ id: _id, ...fields }) => Object.values(fields).some((value) => value !== undefined),
           { message: "Provide at least one field to update." },
         ),
     )
     .handler(async ({ context, input: { id, ...rest } }) => {
-      const { tags, ...changes } = rest;
-      const values = tags === undefined ? changes : { ...changes, tags: tags ?? [] };
+      const { tags, viewingMethod, viewingProvider, ...changes } = rest;
       const where = ownedWatch(id, context.auth.userId);
-      if (typeof changes.season === "number") {
+      if (typeof changes.season === "number" || viewingMethod === "other") {
         const row = await context.db
-          .select({ mediaType: watchEntries.mediaType })
+          .select({ mediaType: watchEntries.mediaType, viewingMethod: watchEntries.viewingMethod })
           .from(watchEntries)
           .where(where)
           .get();
         if (!row) {
           throw new ORPCError("NOT_FOUND");
         }
-        if (row.mediaType !== "tv") {
+        if (typeof changes.season === "number" && row.mediaType !== "tv") {
           throw new ORPCError("BAD_REQUEST", {
             message: "Only TV watches can have a season and episode.",
+          });
+        }
+        if (viewingMethod === "other" && row.viewingMethod !== "other") {
+          throw new ORPCError("BAD_REQUEST", {
+            message: "Other is no longer a viewing method option.",
           });
         }
       }
       const updated = await context.db
         .update(watchEntries)
-        .set(values)
+        .set({
+          ...changes,
+          tags: tags === null ? [] : tags,
+          viewingMethod: viewingMethod === "other" ? undefined : viewingMethod,
+          viewingProvider:
+            viewingMethod === undefined || viewingMethod === "streaming" ? viewingProvider : null,
+        })
         .where(where)
         .returning()
         .get();

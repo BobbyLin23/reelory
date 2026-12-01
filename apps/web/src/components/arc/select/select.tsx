@@ -5,7 +5,7 @@ import { Check, ChevronDown, ChevronUp } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { Variants } from "motion/react";
 import { forwardRef, useId, useState } from "react";
-import type { ComponentPropsWithoutRef } from "react";
+import type { ComponentPropsWithoutRef, ReactNode } from "react";
 
 import { motionTokens } from "../lib/motion-tokens";
 
@@ -20,7 +20,7 @@ export interface SelectProps extends Omit<
   placeholder?: string;
   id?: string;
   className?: string;
-  options: { value: string; label: string; disabled?: boolean }[];
+  options: { value: string; label: string; disabled?: boolean; icon?: ReactNode }[];
 }
 
 /** The shown value rolls in the direction of the list: a later option rises from below, an earlier one drops from above. */
@@ -32,15 +32,15 @@ const valueRoll: Variants = {
     y: 0,
   },
   enter: (direction: number) => ({
+    filter: `blur(${motionTokens.blur.soft}px)`,
     opacity: 0,
     y: `${direction * 0.35}em`,
-    filter: `blur(${motionTokens.blur.soft}px)`,
   }),
   exit: (direction: number) => ({
-    opacity: 0,
-    y: `${direction * -0.3}em`,
     filter: `blur(${motionTokens.blur.subtle}px)`,
+    opacity: 0,
     transition: { duration: motionTokens.duration.fast, ease: [...motionTokens.ease.standard] },
+    y: `${direction * -0.3}em`,
   }),
 };
 /** Reduced motion keeps a short crossfade; the resting state matches valueRoll so server and client markup agree. */
@@ -78,6 +78,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(
     const currentValue = rootProps.value ?? uncontrolledValue;
     const index = options.findIndex((option) => option.value === currentValue);
     const shown = currentValue ? (options[index]?.label ?? "") : placeholder;
+    const icon = options[index]?.icon;
     const [previousIndex, setPreviousIndex] = useState(index);
     const [direction, setDirection] = useState(1);
     if (previousIndex !== index) {
@@ -117,6 +118,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(
                   animate="center"
                   exit="exit"
                 >
+                  {icon && <span className={styles.optionIcon}>{icon}</span>}
                   {shown}
                 </motion.span>
               </AnimatePresence>
@@ -143,6 +145,11 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(
                     disabled={option.disabled}
                     className={styles.item}
                   >
+                    {option.icon && (
+                      <span aria-hidden="true" className={styles.optionIcon}>
+                        {option.icon}
+                      </span>
+                    )}
                     <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>
                     <SelectPrimitive.ItemIndicator className={styles.indicator}>
                       <Check size={16} strokeWidth={1.75} aria-hidden="true" />
