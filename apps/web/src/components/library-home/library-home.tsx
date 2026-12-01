@@ -1,8 +1,6 @@
-import type { TmdbTvDetail } from "@reelory/api/tmdb/schemas";
-import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Search, Star } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import { useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import { Alert } from "@/components/arc/alert/alert";
@@ -15,19 +13,15 @@ import SegmentedControl from "@/components/arc/segmented-control/segmented-contr
 import type { Segment } from "@/components/arc/segmented-control/segmented-control";
 import { Skeleton } from "@/components/arc/skeleton/skeleton";
 import { PageIntro } from "@/components/page-intro";
-import { SeriesProgress } from "@/components/series-progress/series-progress";
 import { useI18n } from "@/i18n/i18n";
-import type { EpisodePosition, LibraryStatus, MediaType } from "@/utils/media";
+import type { LibraryStatus, MediaType } from "@/utils/media";
 import {
   LIBRARY_STATUSES,
-  formatEpisode,
   formatStars,
   formatWatchDate,
   isLibraryStatus,
   libraryStatusLabel,
-  nextEpisode,
   tmdbImageUrl,
-  toIsoDate,
 } from "@/utils/media";
 import { orpc } from "@/utils/orpc";
 
@@ -40,51 +34,16 @@ interface LibraryItem {
   latestWatch: { rating: number | null; watchedOn: string | null } | null;
   mediaType: MediaType;
   posterPath: string | null;
-  progress: { episode: number; season: number; watchedEpisodes: number } | null;
   status: LibraryStatus;
   title: string;
   tmdbId: number;
   year: number | null;
 }
 
-type LibraryView = "grid" | "list";
-
-const VIEW_KEY = "reelory.library.view";
-
-const isView = (value: string | null): value is LibraryView => value === "grid" || value === "list";
-
-/** Storage can be unavailable in a private window, so a failed read only means the default view. */
-const readView = (): LibraryView | null => {
-  try {
-    const value = window.localStorage.getItem(VIEW_KEY);
-    return isView(value) ? value : null;
-  } catch {
-    return null;
-  }
-};
-
-const saveView = (view: LibraryView) => {
-  try {
-    window.localStorage.setItem(VIEW_KEY, view);
-  } catch {
-    // The toggle still works for this visit.
-  }
-};
-
 const titlePath = (entry: LibraryItem) => `/title/${entry.mediaType}/${entry.tmdbId}`;
-
-const titleKey = (entry: LibraryItem) => `${entry.mediaType}:${entry.tmdbId}`;
 
 const kindLabel = (mediaType: MediaType, t: (key: "common.film" | "common.series") => string) =>
   t(mediaType === "movie" ? "common.film" : "common.series");
-
-interface RailItem {
-  entry: LibraryItem;
-  /** Undefined while the cached TMDB season data is loading or unavailable. */
-  next: EpisodePosition | null | undefined;
-  seasons: TmdbTvDetail["seasons"] | undefined;
-  seasonsError: boolean;
-}
 
 const Poster = ({
   className,
@@ -240,122 +199,14 @@ const PosterGrid = ({ entries }: { entries: LibraryItem[] }) => (
   </ul>
 );
 
-const DenseList = ({ entries }: { entries: LibraryItem[] }) => (
-  <ul className={styles.list}>
-    {entries.map((entry) => (
-      <li key={entry.id}>
-        <Link className={styles.row} to={titlePath(entry)}>
-          <Poster className={styles.poster} path={entry.posterPath} size="w185" />
-          <div className={styles.copy}>
-            <p className={styles.cardTitle}>{entry.title}</p>
-            <TitleMeta entry={entry} />
-            <WatchMeta watch={entry.latestWatch} />
-          </div>
-        </Link>
-      </li>
-    ))}
-  </ul>
-);
-
-const ContinueWatching = ({
-  items,
-  onAdvance,
-  pendingKey,
-  saveError,
-}: {
-  items: RailItem[];
-  onAdvance: (entry: LibraryItem, next: EpisodePosition) => void;
-  pendingKey: string | null;
-  saveError: boolean;
-}) => {
-  const { locale, t } = useI18n();
-
-  return (
-    <section aria-labelledby="continue-watching" className={styles.railSection}>
-      <div className={styles.railHeader}>
-        <h2 className={styles.railHeading} id="continue-watching">
-          {t("records.continueWatching")}
-        </h2>
-        <p className={styles.railHint}>{t("records.continueHint")}</p>
-      </div>
-      {saveError ? (
-        <p className={styles.error} role="alert">
-          {t("records.advanceError")}
-        </p>
-      ) : null}
-      <ul className={styles.rail}>
-        {items.map(({ entry, next, seasons, seasonsError }) => (
-          <li className={styles.railItem} key={entry.id}>
-            <Link className={styles.railLink} to={titlePath(entry)}>
-              <Poster className={styles.railPoster} path={entry.posterPath} size="w185" />
-              <span className={styles.railCopy}>
-                <span className={styles.cardTitle}>{entry.title}</span>
-              </span>
-            </Link>
-            {seasons === undefined ? (
-              seasonsError ? (
-                <p className={styles.railNote}>{t("records.episodesUnavailable")}</p>
-              ) : (
-                <Skeleton label={t("records.loadingProgress")} lines={2} />
-              )
-            ) : (
-              <SeriesProgress
-                progress={entry.progress}
-                seasons={seasons}
-                watchedEpisodes={entry.progress?.watchedEpisodes ?? 0}
-              />
-            )}
-            {next === undefined ? null : next === null ? (
-              <p className={styles.railNote}>{t("records.allWatched")}</p>
-            ) : (
-              <Button
-                className={styles.railAction}
-                loading={pendingKey === titleKey(entry)}
-                type="button"
-                variant="secondary"
-                onClick={() => onAdvance(entry, next)}
-              >
-                {t("records.markWatched", { episode: formatEpisode(next, locale) })}
-              </Button>
-            )}
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-};
-
 export const LibraryHome = () => {
   const { locale, t } = useI18n();
-  const queryClient = useQueryClient();
   const libraryQuery = useQuery(orpc.library.overview.queryOptions());
   const [searchParams, setSearchParams] = useSearchParams();
   const statusParam = searchParams.get("status");
   const status: LibraryStatus = isLibraryStatus(statusParam) ? statusParam : "want";
-  const [view, setView] = useState<LibraryView>("grid");
-  const advance = useMutation({
-    ...orpc.watch.log.mutationOptions(),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: orpc.library.overview.key() }),
-  });
   const counts = libraryQuery.data?.counts ?? { want: 0, watched: 0, watching: 0 };
   const entries = libraryQuery.data?.entries ?? [];
-  const railEntries = entries.filter(
-    (entry) => entry.status === "watching" && entry.mediaType === "tv",
-  );
-  // Season and episode counts come from the cached TMDB season data, one cached request per series.
-  const seasonQueries = useQueries({
-    queries: railEntries.map((entry) =>
-      orpc.tmdb.tv.detail.queryOptions({ input: { id: entry.tmdbId } }),
-    ),
-  });
-
-  // The saved view is applied after hydration so the server and first client render match.
-  useEffect(() => {
-    const saved = readView();
-    if (saved !== null) {
-      setView(saved);
-    }
-  }, []);
 
   const intro = (
     <header className={styles.pageHeader}>
@@ -380,25 +231,12 @@ export const LibraryHome = () => {
     );
   }
 
-  const rail: RailItem[] = railEntries.map((entry, index) => {
-    const seasons = seasonQueries[index]?.data?.seasons;
-    return {
-      entry,
-      next: seasons === undefined ? undefined : nextEpisode(seasons, entry.progress),
-      seasons,
-      seasonsError: seasonQueries[index]?.isError ?? false,
-    };
-  });
   const visible = entries.filter((entry) => entry.status === status);
   const statusOptions: Segment[] = LIBRARY_STATUSES.map((value) => ({
     accessory: <Badge size="sm">{counts[value]}</Badge>,
     label: libraryStatusLabel(value, locale),
     value,
   }));
-  const viewOptions: Segment[] = [
-    { label: t("records.grid"), value: "grid" },
-    { label: t("records.list"), value: "list" },
-  ];
   const emptyStates: Record<LibraryStatus, { description: string; title: string }> = {
     want: {
       description: t("records.emptyWantDescription"),
@@ -413,18 +251,6 @@ export const LibraryHome = () => {
       title: t("records.emptyWatchingTitle"),
     },
   };
-  const pendingKey =
-    advance.isPending && advance.variables
-      ? `${advance.variables.mediaType}:${advance.variables.tmdbId}`
-      : null;
-
-  const changeView = (value: string) => {
-    if (!isView(value)) {
-      return;
-    }
-    setView(value);
-    saveView(value);
-  };
 
   // The URL carries the status so the sidebar, the phone chips, and a shared link all show the same shelf.
   const changeStatus = (value: string) => {
@@ -435,25 +261,6 @@ export const LibraryHome = () => {
     next.set("status", value);
     setSearchParams(next, { replace: true });
   };
-
-  const advanceEpisode = (entry: LibraryItem, next: EpisodePosition) => {
-    advance.mutate({
-      episode: next.episode,
-      mediaType: entry.mediaType,
-      season: next.season,
-      tmdbId: entry.tmdbId,
-      watchedOn: toIsoDate(new Date()),
-    });
-  };
-
-  let shelfBody: ReactNode;
-  if (visible.length === 0) {
-    shelfBody = <EmptyState {...emptyStates[status]} />;
-  } else if (view === "grid") {
-    shelfBody = <PosterGrid entries={visible} />;
-  } else {
-    shelfBody = <DenseList entries={visible} />;
-  }
 
   return (
     <div className={styles.page}>
@@ -469,32 +276,20 @@ export const LibraryHome = () => {
               onValueChange={changeStatus}
             />
           </div>
-          {status === "watching" && rail.length > 0 ? (
-            <ContinueWatching
-              items={rail}
-              pendingKey={pendingKey}
-              saveError={advance.isError}
-              onAdvance={advanceEpisode}
-            />
-          ) : null}
           <section aria-labelledby="records-shelf" className={styles.shelf}>
-            <div className={styles.shelfHead}>
-              <div className={styles.shelfTitle}>
-                <h2 className={styles.shelfHeading} id="records-shelf">
-                  {libraryStatusLabel(status, locale)}
-                </h2>
-                <span className={styles.shelfCount}>
-                  {t("count.titles", { count: visible.length })}
-                </span>
-              </div>
-              <SegmentedControl
-                label={t("records.viewControl")}
-                options={viewOptions}
-                value={view}
-                onValueChange={changeView}
-              />
+            <div className={styles.shelfTitle}>
+              <h2 className={styles.shelfHeading} id="records-shelf">
+                {libraryStatusLabel(status, locale)}
+              </h2>
+              <span className={styles.shelfCount}>
+                {t("count.titles", { count: visible.length })}
+              </span>
             </div>
-            {shelfBody}
+            {visible.length === 0 ? (
+              <EmptyState {...emptyStates[status]} />
+            ) : (
+              <PosterGrid entries={visible} />
+            )}
           </section>
         </div>
       </Skeleton>
