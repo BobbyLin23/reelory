@@ -7,7 +7,7 @@
 }
 
 /* The devtools button floats over the shell's bottom tab bar on phones. */
-@media (max-width: 767px) {
+@media (max-width: 899px) {
   body .tsqd-open-btn-container {
     display: none;
   }
@@ -24,10 +24,11 @@ main [data-title-canvas] {
   border-radius: 0;
 }
 
-@media (min-width: 768px) {
+/* Title pages keep the rail and drop the library sidebar, so the artwork spans from the rail to the window edge. */
+@media (min-width: 900px) {
   main [data-title-canvas] {
-    width: calc(100vw - 14.5rem);
+    width: calc(100vw - 4.25rem);
     margin-top: calc(var(--space-10) * -1);
-    margin-inline: calc(50% - 50vw + 7.25rem);
+    margin-inline: calc(50% - 50vw + 2.125rem);
   }
 }

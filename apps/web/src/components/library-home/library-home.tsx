@@ -2,7 +2,8 @@ import type { TmdbTvDetail } from "@reelory/api/tmdb/schemas";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Search, Star } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router";
+import type { ReactNode } from "react";
+import { Link, useSearchParams } from "react-router";
 
 import { Alert } from "@/components/arc/alert/alert";
 import { Badge } from "@/components/arc/badge/badge";
@@ -328,7 +329,9 @@ export const LibraryHome = () => {
   const { locale, t } = useI18n();
   const queryClient = useQueryClient();
   const libraryQuery = useQuery(orpc.library.overview.queryOptions());
-  const [status, setStatus] = useState<LibraryStatus>("want");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const statusParam = searchParams.get("status");
+  const status: LibraryStatus = isLibraryStatus(statusParam) ? statusParam : "want";
   const [view, setView] = useState<LibraryView>("grid");
   const advance = useMutation({
     ...orpc.watch.log.mutationOptions(),
@@ -423,6 +426,16 @@ export const LibraryHome = () => {
     saveView(value);
   };
 
+  // The URL carries the status so the sidebar, the phone chips, and a shared link all show the same shelf.
+  const changeStatus = (value: string) => {
+    if (!isLibraryStatus(value)) {
+      return;
+    }
+    const next = new URLSearchParams(searchParams);
+    next.set("status", value);
+    setSearchParams(next, { replace: true });
+  };
+
   const advanceEpisode = (entry: LibraryItem, next: EpisodePosition) => {
     advance.mutate({
       episode: next.episode,
@@ -433,28 +446,27 @@ export const LibraryHome = () => {
     });
   };
 
+  let shelfBody: ReactNode;
+  if (visible.length === 0) {
+    shelfBody = <EmptyState {...emptyStates[status]} />;
+  } else if (view === "grid") {
+    shelfBody = <PosterGrid entries={visible} />;
+  } else {
+    shelfBody = <DenseList entries={visible} />;
+  }
+
   return (
     <div className={styles.page}>
       {intro}
       <Skeleton label={t("records.loading")} lines={6} loading={libraryQuery.isPending}>
         <div className={styles.library}>
-          <div className={styles.controls}>
+          <div className={styles.statusControl}>
             <SegmentedControl
+              fullWidth
               label={t("records.statusControl")}
               options={statusOptions}
               value={status}
-              onValueChange={(value) => {
-                if (isLibraryStatus(value)) {
-                  setStatus(value);
-                }
-              }}
-            />
-            <SegmentedControl
-              className={styles.viewControl}
-              label={t("records.viewControl")}
-              options={viewOptions}
-              value={view}
-              onValueChange={changeView}
+              onValueChange={changeStatus}
             />
           </div>
           {status === "watching" && rail.length > 0 ? (
@@ -465,13 +477,25 @@ export const LibraryHome = () => {
               onAdvance={advanceEpisode}
             />
           ) : null}
-          {visible.length === 0 ? (
-            <EmptyState {...emptyStates[status]} />
-          ) : view === "grid" ? (
-            <PosterGrid entries={visible} />
-          ) : (
-            <DenseList entries={visible} />
-          )}
+          <section aria-labelledby="records-shelf" className={styles.shelf}>
+            <div className={styles.shelfHead}>
+              <div className={styles.shelfTitle}>
+                <h2 className={styles.shelfHeading} id="records-shelf">
+                  {libraryStatusLabel(status, locale)}
+                </h2>
+                <span className={styles.shelfCount}>
+                  {t("count.titles", { count: visible.length })}
+                </span>
+              </div>
+              <SegmentedControl
+                label={t("records.viewControl")}
+                options={viewOptions}
+                value={view}
+                onValueChange={changeView}
+              />
+            </div>
+            {shelfBody}
+          </section>
         </div>
       </Skeleton>
     </div>

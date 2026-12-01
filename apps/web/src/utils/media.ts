@@ -27,7 +27,7 @@ export const viewingMethodLabel = (method: ViewingMethod, locale: Locale): strin
 export const libraryStatusLabel = (status: LibraryStatus, locale: Locale): string =>
   translate(locale, `status.${status}`);
 
-export const isLibraryStatus = (value: string): value is LibraryStatus =>
+export const isLibraryStatus = (value: string | null | undefined): value is LibraryStatus =>
   LIBRARY_STATUSES.some((status) => status === value);
 
 export const isMediaType = (value: string | undefined): value is MediaType =>

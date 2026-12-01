@@ -87,17 +87,45 @@
   min-width: 0;
 }
 
-.controls {
+.statusControl {
+  display: block;
+  min-width: 0;
+}
+
+.shelf {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-4);
+}
+
+.shelfHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.shelfTitle {
   display: flex;
   min-width: 0;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+  align-items: baseline;
+  gap: 10px;
 }
 
-.viewControl {
-  margin-inline-start: auto;
+.shelfHeading {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.shelfCount {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
 }
 
 .railSection {
@@ -193,7 +221,7 @@
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
-  gap: var(--space-5) var(--space-3);
+  gap: var(--space-8) var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -318,6 +346,43 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+@media (min-width: 900px) {
+  .statusControl {
+    display: none;
+  }
+}
+
+@media (max-width: 899px) {
+  .pageHeader {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .pageActions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+
+  .pageActions button {
+    width: 100%;
+  }
+
+  .rail {
+    margin-inline: calc(var(--page-gutter, 16px) * -1);
+    padding-inline: var(--page-gutter, 16px);
+    scroll-padding-inline: var(--page-gutter, 16px);
+  }
+
+  .grid {
+    gap: var(--space-5) var(--space-3);
+  }
+
+  .shelfHeading {
+    font-size: var(--text-lg);
+  }
 }
 
 @media (hover: hover) and (pointer: fine) {
