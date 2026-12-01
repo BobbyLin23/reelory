@@ -1,5 +1,6 @@
+import { ORPCError } from "@orpc/server";
 import { LIBRARY_STATUSES, libraryEntries, watchEntries } from "@reelory/db/schema";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 
 import { protectedProcedure } from "../index";
@@ -173,11 +174,14 @@ export const libraryRouter = {
     return { removed: removed !== undefined };
   }),
 
+  // Want is a queue, so a title already marked Watched cannot go back into it.
+  // The conditional conflict update skips a watched row atomically; only that
+  // skip leaves this insert without a returned row.
   setStatus: protectedProcedure
     .input(titleKey.extend({ snapshot, status }))
-    .handler(({ context, input }) => {
+    .handler(async ({ context, input }) => {
       const values = { ...input.snapshot, status: input.status, updatedAt: new Date() };
-      return context.db
+      const saved = await context.db
         .insert(libraryEntries)
         .values({
           ...values,
@@ -187,9 +191,16 @@ export const libraryRouter = {
         })
         .onConflictDoUpdate({
           set: values,
+          setWhere: input.status === "want" ? ne(libraryEntries.status, "watched") : undefined,
           target: [libraryEntries.userId, libraryEntries.tmdbId, libraryEntries.mediaType],
         })
         .returning()
         .get();
+      if (saved === undefined) {
+        throw new ORPCError("CONFLICT", {
+          message: "A watched title cannot return to Want.",
+        });
+      }
+      return saved;
     }),
 };

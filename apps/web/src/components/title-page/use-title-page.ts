@@ -91,9 +91,17 @@ const useTitleActions = ({
         tmdbId,
       });
       await queryClient.invalidateQueries({ queryKey: orpc.library.list.key() });
+      // Records and its sidebar counts read the overview, so a status change
+      // refreshes that cache along with this title's entry.
+      await queryClient.invalidateQueries({ queryKey: orpc.library.overview.key() });
       saved = true;
-    } catch {
-      setStatusError(translate(locale, "errors.updateLibrary"));
+    } catch (error) {
+      setStatusError(
+        translate(
+          locale,
+          errorCode(error) === "CONFLICT" ? "errors.watchedCannotWant" : "errors.updateLibrary",
+        ),
+      );
     }
     setPendingStatus(null);
     return saved;

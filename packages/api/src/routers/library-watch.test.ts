@@ -136,11 +136,6 @@ test("removes only the caller's Want entry, sparing watches, lists, and newer st
   // Another user's identical Want entry belongs to them and stays put.
   expect(await bob.library.list(series)).toEqual([bobWant]);
 
-  // A status changed after the dialog opened is newer than the Want entry the confirm described.
-  const watched = await alice.library.setStatus({ ...series, snapshot, status: "watched" });
-  expect(await alice.library.removeWant(series)).toEqual({ removed: false });
-  expect(await alice.library.list(series)).toEqual([watched]);
-
   // Asking twice, or after the entry is gone, is harmless.
   expect(await alice.library.setStatus({ ...series, snapshot, status: "want" })).toMatchObject({
     status: "want",
@@ -148,6 +143,23 @@ test("removes only the caller's Want entry, sparing watches, lists, and newer st
   await alice.library.removeWant(series);
   expect(await alice.library.removeWant(series)).toEqual({ removed: false });
   expect(await alice.library.list(series)).toEqual([]);
+
+  // A status changed after the dialog opened is newer than the Want entry the confirm described.
+  const watched = await alice.library.setStatus({ ...series, snapshot, status: "watched" });
+  expect(await alice.library.removeWant(series)).toEqual({ removed: false });
+  expect(await alice.library.list(series)).toEqual([watched]);
+  // Watched replaces Want outright, while the watch log and the list entry are separate rows.
+  expect(await alice.library.list({ status: "want" })).toEqual([]);
+  expect(await alice.watch.list(series)).toEqual([watch]);
+  const watchedList = await alice.lists.get({ id: list.id });
+  expect(watchedList.items).toHaveLength(1);
+
+  // A watched title cannot be sent back to Want through the API.
+  await expect(
+    alice.library.setStatus({ ...series, snapshot, status: "want" }),
+  ).rejects.toMatchObject({ code: "CONFLICT" });
+  expect(await alice.library.list(series)).toEqual([watched]);
+  expect(await alice.library.list({ status: "want" })).toEqual([]);
 });
 
 test("summarizes counts, the latest watch, and the furthest episode per title", async () => {

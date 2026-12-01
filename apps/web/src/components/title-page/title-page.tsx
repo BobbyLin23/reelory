@@ -121,6 +121,8 @@ const TitleHero = ({
     .filter((path): path is string => !!path)
     .slice(0, POSTER_LIMIT);
   const wantSaved = libraryStatus === "want";
+  // Watching and Watched are further along than Want, so neither offers it.
+  const wantOffered = libraryStatus !== "watching" && libraryStatus !== "watched";
 
   return (
     <div className={backdropUrl === null ? styles.intro : styles.introWithBackdrop}>
@@ -163,7 +165,7 @@ const TitleHero = ({
             >
               {t("title.watched")}
             </Button>
-            {watchingAction && libraryStatus === "watching" ? null : (
+            {wantOffered ? (
               <Button
                 aria-haspopup={wantSaved ? "dialog" : undefined}
                 aria-pressed={wantSaved}
@@ -183,7 +185,7 @@ const TitleHero = ({
                   t("title.wantToWatch")
                 )}
               </Button>
-            )}
+            ) : null}
             <Button
               aria-label={t("title.addToList")}
               size="lg"
