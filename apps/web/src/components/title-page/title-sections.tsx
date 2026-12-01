@@ -1,4 +1,7 @@
 import type { TmdbCredits, TmdbTvDetail } from "@reelory/api/tmdb/schemas";
+import { useQuery } from "@tanstack/react-query";
+import { ChevronRight, ListVideo } from "lucide-react";
+import { Link } from "react-router";
 
 import { Avatar } from "@/components/arc/avatar/avatar";
 import { Badge } from "@/components/arc/badge/badge";
@@ -8,7 +11,7 @@ import { Rating } from "@/components/arc/rating/rating";
 import { Skeleton } from "@/components/arc/skeleton/skeleton";
 import { useI18n } from "@/i18n/i18n";
 import type { MessageKey } from "@/i18n/messages";
-import type { ViewingMethod } from "@/utils/media";
+import type { MediaType, ViewingMethod } from "@/utils/media";
 import {
   formatWatchDate,
   ratingToStars,
@@ -16,6 +19,7 @@ import {
   viewingMethodLabel,
   yearFromDate,
 } from "@/utils/media";
+import { orpc } from "@/utils/orpc";
 
 import styles from "./title-page.module.css";
 
@@ -36,6 +40,35 @@ export interface WatchLog {
   viewingMethod: ViewingMethod | null;
   watchedOn: string | null;
 }
+
+export const ListsSection = ({ mediaType, tmdbId }: { mediaType: MediaType; tmdbId: number }) => {
+  const { t } = useI18n();
+  const { data } = useQuery(orpc.lists.forTitle.queryOptions({ input: { mediaType, tmdbId } }));
+  const memberships = data?.filter((list) => list.hasTitle);
+
+  if (!memberships?.length) {
+    return null;
+  }
+
+  return (
+    <section aria-labelledby="lists-heading" className={styles.section}>
+      <h2 className={styles.heading} id="lists-heading">
+        {t("lists.title")}
+      </h2>
+      <ul className={styles.memberships} role="list">
+        {memberships.map(({ id, name }) => (
+          <li key={id}>
+            <Link className={styles.membershipLink} to={`/lists/${id}`}>
+              <ListVideo aria-hidden="true" size={20} strokeWidth={1.75} />
+              <span>{name}</span>
+              <ChevronRight aria-hidden="true" size={16} strokeWidth={1.75} />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+};
 
 export const CrewSection = ({
   creators,

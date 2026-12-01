@@ -15,7 +15,13 @@ import { formatVote, tmdbImageUrl } from "@/utils/media";
 import { LogSheet } from "./log-sheet";
 import { RemoveWantDialog } from "./remove-want-dialog";
 import { SeriesProgressSection } from "./series-progress-section";
-import { CastSection, CrewSection, SeasonsSection, WatchesSection } from "./title-sections";
+import {
+  CastSection,
+  CrewSection,
+  ListsSection,
+  SeasonsSection,
+  WatchesSection,
+} from "./title-sections";
 import { errorCode, useTitlePage } from "./use-title-page";
 
 import styles from "./title-page.module.css";
@@ -280,6 +286,7 @@ export const TitlePage = ({ mediaType, tmdbId }: TitlePageProps) => {
           onWant={() => page.handleSaveStatus("want")}
         />
       )}
+      {page.title === "" ? null : <ListsSection mediaType={mediaType} tmdbId={tmdbId} />}
       {page.isTv ? (
         <SeriesProgressSection
           isPending={page.detailPending || page.watchesPending}
