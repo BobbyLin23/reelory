@@ -8,7 +8,7 @@ import { useToday } from "@/components/arc/lib/use-today";
 import { Select } from "@/components/arc/select/select";
 import { Skeleton } from "@/components/arc/skeleton/skeleton";
 import { useI18n } from "@/i18n/i18n";
-import { fromIsoDate, toIsoDate } from "@/utils/media";
+import { formatWatchProgress, fromIsoDate, toIsoDate } from "@/utils/media";
 import { client, orpc } from "@/utils/orpc";
 
 import type { SeriesProgressProps } from "./title-sections";
@@ -176,8 +176,9 @@ export const MarkEpisodesDialog = ({
   watchesError,
   watchesPending,
 }: MarkEpisodesProps) => {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const [open, setOpen] = useState(false);
+  const progressLabel = formatWatchProgress(progress, locale);
 
   let body = <p className={styles.note}>{t("series.noEpisodes")}</p>;
   if (watchesPending) {
@@ -208,7 +209,7 @@ export const MarkEpisodesDialog = ({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button disabled={disabled && !open} size="lg" type="button">
-          {isWatching ? t("title.currentlyWatching") : t("title.watching")}
+          {progressLabel ?? (isWatching ? t("title.currentlyWatching") : t("title.watching"))}
         </Button>
       </DialogTrigger>
       <DialogContent

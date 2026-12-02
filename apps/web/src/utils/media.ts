@@ -128,6 +128,72 @@ export const formatEpisode = ({ episode, season }: EpisodePosition, locale: Loca
   translate(locale, "media.episodeShort", { episode, season });
 
 /**
+ * Names the furthest watched episode for the Watching button. When earlier
+ * episodes are unmarked, the label adds how many episodes are watched so a
+ * non-consecutive selection does not read as progress through every episode.
+ */
+export const formatWatchProgress = (
+  progress: readonly {
+    episodeCount: number;
+    seasonNumber: number;
+    watched: ReadonlySet<number>;
+  }[],
+  locale: Locale,
+): string | null => {
+  let count = 0;
+  let furthest: EpisodePosition | null = null;
+  for (const season of progress) {
+    for (const episode of season.watched) {
+      count += 1;
+      if (
+        furthest === null ||
+        season.seasonNumber > furthest.season ||
+        (season.seasonNumber === furthest.season && episode > furthest.episode)
+      ) {
+        furthest = { episode, season: season.seasonNumber };
+      }
+    }
+  }
+  if (furthest === null) {
+    return null;
+  }
+
+  const seasonComplete = progress.some(
+    (season) =>
+      season.seasonNumber === furthest.season && season.watched.size >= season.episodeCount,
+  );
+  if (seasonComplete) {
+    return translate(locale, "series.watchedSeason", { season: furthest.season });
+  }
+
+  const gapBefore = progress.some((season) => {
+    if (season.seasonNumber > furthest.season) {
+      return false;
+    }
+    if (season.seasonNumber < furthest.season) {
+      return season.watched.size < season.episodeCount;
+    }
+    for (let episode = 1; episode <= furthest.episode; episode += 1) {
+      if (!season.watched.has(episode)) {
+        return true;
+      }
+    }
+    return false;
+  });
+
+  return gapBefore
+    ? translate(locale, "series.watchedProgressCount", {
+        count,
+        episode: furthest.episode,
+        season: furthest.season,
+      })
+    : translate(locale, "series.watchedProgress", {
+        episode: furthest.episode,
+        season: furthest.season,
+      });
+};
+
+/**
  * The episode after `progress`, rolling into the next season when the current
  * season ends. Null means the cached season data has no further episode, and
  * the library status stays exactly as the user set it.

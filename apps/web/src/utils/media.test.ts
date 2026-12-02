@@ -4,6 +4,7 @@ import {
   formatEpisode,
   formatRuntime,
   formatWatchDate,
+  formatWatchProgress,
   isMediaType,
   librarySnapshot,
   nextEpisode,
@@ -64,6 +65,14 @@ const seasons = [
   { episodeCount: 10, seasonNumber: 3 },
 ];
 
+const watchesOf = (season: number, ...numbers: number[]) =>
+  numbers.map((episode) => ({ episode, season }));
+
+const progressLabel = (
+  watches: readonly { episode: number; season: number }[],
+  locale: "en" | "zh-CN",
+) => formatWatchProgress(seasonProgress(seasons, watches), locale);
+
 test("formats runtime, dates, and episodes for the interface language", () => {
   expect(formatRuntime(142, "zh-CN")).toBe("2 小时 22 分钟");
   expect(formatRuntime(45, "zh-CN")).toBe("45 分钟");
@@ -95,6 +104,37 @@ test("groups only explicitly watched episodes by regular season", () => {
     { episodeCount: 8, seasonNumber: 1, watched: new Set([8]) },
     { episodeCount: 10, seasonNumber: 3, watched: new Set([2, 8]) },
   ]);
+});
+
+test("labels watch progress without implying unmarked episodes", () => {
+  expect(progressLabel([], "en")).toBeNull();
+  expect(progressLabel(watchesOf(1, 1, 2, 3), "zh-CN")).toBe("已看第1季第3集");
+  expect(progressLabel(watchesOf(1, 1, 2, 3), "en")).toBe("Watched S1E3");
+  // A single episode away from the start is one episode, not progress through three.
+  expect(progressLabel(watchesOf(1, 3), "en")).toBe("Watched 1 episode · S1E3");
+  expect(progressLabel(watchesOf(1, 2, 5), "zh-CN")).toBe("已看 2 集 · 第1季第5集");
+  expect(progressLabel(watchesOf(1, 3, 4), "zh-CN")).toBe("已看 2 集 · 第1季第4集");
+  // Duplicate records for the same episode do not inflate the count.
+  expect(progressLabel(watchesOf(1, 1, 1), "en")).toBe("Watched S1E1");
+  // A finished season collapses to the season label.
+  expect(progressLabel(watchesOf(1, 1, 2, 3, 4, 5, 6, 7, 8), "zh-CN")).toBe("已看第1季");
+  expect(progressLabel(watchesOf(1, 1, 2, 3, 4, 5, 6, 7, 8), "en")).toBe("Watched season 1");
+  // Watching the finale without the rest of the season does not finish the season.
+  expect(progressLabel(watchesOf(3, 1, 2, 3, 4, 5, 6, 7, 8, 10), "en")).toBe(
+    "Watched 9 episodes · S3E10",
+  );
+  // A complete season 1 makes season 3, episode 2 true progress.
+  expect(
+    progressLabel([...watchesOf(1, 1, 2, 3, 4, 5, 6, 7, 8), ...watchesOf(3, 1, 2)], "en"),
+  ).toBe("Watched S3E2");
+  // A gap in an earlier season is still not progress, even at a later season.
+  expect(progressLabel([...watchesOf(1, 1), ...watchesOf(3, 1)], "en")).toBe(
+    "Watched 2 episodes · S3E1",
+  );
+  // A finished later season names that season, not an unmarked earlier one.
+  expect(
+    progressLabel([...watchesOf(1, 1), ...watchesOf(3, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10)], "zh-CN"),
+  ).toBe("已看第3季");
 });
 
 test("advances one episode, rolls into the next season, and stops at the last episode", () => {
