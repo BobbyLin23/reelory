@@ -3,7 +3,7 @@
   "references": [{ "path": "../../packages/api" }],
   "compilerOptions": {
     "noEmit": true,
-    "types": ["@cloudflare/workers-types"],
+    "types": ["bun", "@cloudflare/workers-types"],
     "paths": {
       "@/*": ["./src/*"]
     }
