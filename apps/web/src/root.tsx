@@ -60,6 +60,8 @@ function ClerkApiAuthBridge() {
 export const links: Route.LinksFunction = () => [
   { href: "/favicon.svg", rel: "icon", type: "image/svg+xml" },
   { href: "/favicon.ico", rel: "icon", sizes: "any" },
+  { href: "/icons/apple-touch-icon.png", rel: "apple-touch-icon", sizes: "180x180" },
+  { href: "/manifest.webmanifest", rel: "manifest" },
   { href: "https://fonts.googleapis.com", rel: "preconnect" },
   { crossOrigin: "anonymous", href: "https://fonts.gstatic.com", rel: "preconnect" },
   {
@@ -75,7 +77,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
     <html lang={locale} suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <meta name="theme-color" content="#141414" />
+        <meta name="application-name" content="Reelory" />
+        <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+        <meta name="apple-mobile-web-app-title" content="Reelory" />
         <Meta />
         <Links />
       </head>
