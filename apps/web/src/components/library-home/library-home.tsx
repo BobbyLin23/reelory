@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Search, Star } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import { useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
@@ -8,6 +9,7 @@ import { Badge } from "@/components/arc/badge/badge";
 import { Button } from "@/components/arc/button/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/arc/dialog/dialog";
 import { EmptyState } from "@/components/arc/empty-state/empty-state";
+import { motionTokens } from "@/components/arc/lib/motion-tokens";
 import { SearchField } from "@/components/arc/search-field/search-field";
 import SegmentedControl from "@/components/arc/segmented-control/segmented-control";
 import type { Segment } from "@/components/arc/segmented-control/segmented-control";
@@ -182,22 +184,44 @@ const TitleMeta = ({ entry }: { entry: LibraryItem }) => {
   );
 };
 
-const PosterGrid = ({ entries }: { entries: LibraryItem[] }) => (
-  <ul className={styles.grid}>
-    {entries.map((entry) => (
-      <li key={entry.id}>
-        <Link className={styles.card} to={titlePath(entry)}>
-          <Poster className={styles.cardPoster} path={entry.posterPath} size="w500" />
-          <div className={styles.cardCopy}>
-            <p className={styles.cardTitle}>{entry.title}</p>
-            <TitleMeta entry={entry} />
-            <WatchMeta watch={entry.latestWatch} />
-          </div>
-        </Link>
-      </li>
-    ))}
-  </ul>
-);
+const PosterGrid = ({ entries }: { entries: LibraryItem[] }) => {
+  const reduceMotion = useReducedMotion();
+
+  return (
+    <ul className={styles.grid}>
+      {entries.map((entry, index) => (
+        <motion.li
+          key={entry.id}
+          initial={
+            reduceMotion
+              ? false
+              : {
+                  filter: `blur(${motionTokens.blur.soft}px)`,
+                  opacity: 0,
+                  y: 8,
+                }
+          }
+          animate={{ filter: "blur(0px)", opacity: 1, y: 0 }}
+          transition={{
+            // Stop adding delay after eight cards so a large shelf never feels slow.
+            delay: Math.min(index, 8) * motionTokens.stagger.item,
+            duration: motionTokens.duration.standard,
+            ease: [...motionTokens.ease.enter],
+          }}
+        >
+          <Link className={styles.card} to={titlePath(entry)}>
+            <Poster className={styles.cardPoster} path={entry.posterPath} size="w500" />
+            <div className={styles.cardCopy}>
+              <p className={styles.cardTitle}>{entry.title}</p>
+              <TitleMeta entry={entry} />
+              <WatchMeta watch={entry.latestWatch} />
+            </div>
+          </Link>
+        </motion.li>
+      ))}
+    </ul>
+  );
+};
 
 export const LibraryHome = () => {
   const { locale, t } = useI18n();
