@@ -104,6 +104,7 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 10px;
+  animation: shelf-title-in var(--duration-fast) var(--ease-enter) both;
 }
 
 .shelfHeading {
@@ -119,6 +120,18 @@
   color: var(--text-muted);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
+}
+
+/* The shelf label changes with the tab, so it enters with the new cards instead of snapping. */
+@keyframes shelf-title-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .grid {
@@ -150,6 +163,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform var(--duration-spring) var(--ease-spring);
 }
 
 .cardCopy {
@@ -235,8 +249,32 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
+  .card:hover .cardPoster img {
+    transform: scale(1.035);
+  }
+
   .card:hover .cardTitle {
     text-decoration: underline;
     text-underline-offset: 0.2em;
+  }
+}
+
+.card:active .cardPoster img {
+  transform: scale(0.985);
+  transition-duration: var(--duration-instant);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shelfTitle {
+    animation: none;
+  }
+
+  .cardPoster img {
+    transition: none;
+  }
+
+  .card:active .cardPoster img,
+  .card:hover .cardPoster img {
+    transform: none;
   }
 }

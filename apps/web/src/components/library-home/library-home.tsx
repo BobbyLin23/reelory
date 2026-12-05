@@ -301,7 +301,7 @@ export const LibraryHome = () => {
             />
           </div>
           <section aria-labelledby="records-shelf" className={styles.shelf}>
-            <div className={styles.shelfTitle}>
+            <div key={status} className={styles.shelfTitle}>
               <h2 className={styles.shelfHeading} id="records-shelf">
                 {libraryStatusLabel(status, locale)}
               </h2>
