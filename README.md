@@ -56,6 +56,48 @@ bun run dev
 
 Open [http://localhost:5173](http://localhost:5173) in your browser to see the web application. The API is running at [http://localhost:3058](http://localhost:3058).
 
+## Production Deployment
+
+Reelory deploys as two Cloudflare Workers: `reelory-web` serves the React Router app and `reelory-server` serves the oRPC API. `apps/server/wrangler.jsonc` binds the `reelory` D1 database and the `TMDB_CACHE` KV namespace. There is no deploy workflow; both workers are published manually with `wrangler deploy` from their app directories. Clerk reads its keys from Worker bindings at runtime, so changing Clerk instances means updating those bindings; only a changed API origin (`VITE_SERVER_URL`) needs a rebuild.
+
+### Clerk production instance
+
+The Clerk application has a development instance (`pk_test_`/`sk_test_` keys) and needs a separate production instance (`pk_live_`/`sk_live_`) bound to the public domain. Creating it copies the development settings, but note:
+
+- Users do not copy over. A production instance starts empty, sessions issued by the development instance become invalid when the app switches keys, and every account gets a new user ID.
+- SSO connections, integrations, and path settings are not copied. Development GitHub sign-in uses Clerk's shared OAuth credentials, so production needs its own GitHub OAuth app with the client ID and secret saved on the production instance.
+- The production domain needs the DNS records Clerk lists on its Domains page: `clerk` and `accounts` CNAMEs, plus the mail records when Clerk sends email. Behind Cloudflare they must be "DNS only"; a proxied record fails Clerk's verification.
+
+### Worker environment
+
+Production needs these values. Local development keeps its `pk_test_` values in the ignored `.env` files and is unaffected.
+
+| Worker           | Variable                                         | Notes                                                                        |
+| ---------------- | ------------------------------------------------ | ---------------------------------------------------------------------------- |
+| web (runtime)    | `VITE_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | `pk_live_…`/`sk_live_…`; Clerk checks the `VITE_` name first                 |
+| server (runtime) | `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`      | Must be the same production pair as the web worker                           |
+| web              | `VITE_SERVER_URL`                                | Deployed API origin, inlined at build                                        |
+| server (runtime) | `CORS_ORIGIN`                                    | Comma-separated browser origins; defaults to the public origin and local dev |
+| server (runtime) | `TMDB_API_KEY`                                   | Server only                                                                  |
+| server (runtime) | `CLOUDFLARE_*`                                   | Only for `db:migrate`                                                        |
+
+Keep secrets in `wrangler secret put` or the Cloudflare dashboard, never in source. Update the API worker's bindings first and the web worker's immediately after: the API starts rejecting development-instance tokens as soon as it has production keys, so signed-in requests fail until the web worker also serves production keys, while anonymous browsing keeps working. A mismatch between the two workers' Clerk keys breaks authentication even after cutover.
+
+### Existing user data
+
+Rows keyed by the development user ID (`library_entries`, `watch_entries`, `lists`, `user_preferences`) are invisible to the new production user. After the owner signs in to production, remap that data to the new user ID, replacing the placeholders with the two Clerk user IDs:
+
+```sql
+UPDATE library_entries SET user_id = :new WHERE user_id = :old;
+UPDATE watch_entries SET user_id = :new WHERE user_id = :old;
+UPDATE lists SET user_id = :new WHERE user_id = :old;
+UPDATE user_preferences SET user_id = :new WHERE user_id = :old;
+```
+
+`list_items` follows its list through the list ID. Run it against the `reelory` D1 database, then confirm the counts moved with `SELECT user_id, count(*) FROM library_entries GROUP BY user_id`.
+
+Rollback means setting both workers back to the `pk_test_`/`sk_test_` pair through the same bindings and moving any remapped rows back; the development instance and its users stay intact.
+
 ## UI Customization
 
 React web apps in this stack share shadcn/ui primitives through `packages/ui`.
