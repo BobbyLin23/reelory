@@ -1,13 +1,12 @@
 import "glisse/styles.css";
 import { useClerk, useUser } from "@clerk/react-router";
 import { Button, Glass } from "glisse";
-import { ChartNoAxesColumn, Compass, House, ListVideo, Settings } from "lucide-react";
+import { ArrowLeft, ChartNoAxesColumn, Compass, House, ListVideo, Settings } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router";
 
 import { UserMenu } from "@/components/arc/user-menu/user-menu";
-import { BrandLockup } from "@/components/brand-lockup";
 import { BrandMark } from "@/components/brand-mark";
 import { LibrarySidebar } from "@/components/library-sidebar/library-sidebar";
 import { useTheme } from "@/components/theme-provider";
@@ -97,7 +96,64 @@ function TabBar() {
   );
 }
 
-function AccountControls({ signInSize = "sm" }: { signInSize?: "sm" | "md" }) {
+/** The title page is the only pushed screen without its own back control; list pages carry an inline link. */
+const titlePath = /^\/title\/[^/]+\/[^/]+\/?$/u;
+
+const appHistoryIndex = () =>
+  typeof window === "undefined" ? 0 : Number(window.history.state?.idx ?? 0);
+
+function MobileBackButton({ fallback }: { fallback: string | null }) {
+  const { t } = useI18n();
+  const navigate = useNavigate();
+  const [retracted, setRetracted] = useState(false);
+
+  useEffect(() => {
+    if (fallback === null) {
+      return;
+    }
+    let lastY = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (y <= 24) {
+        setRetracted(false);
+      } else if (y > lastY + 2) {
+        setRetracted(true);
+      } else if (y < lastY - 2) {
+        setRetracted(false);
+      }
+      lastY = y;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [fallback]);
+
+  if (fallback === null) {
+    return null;
+  }
+
+  return (
+    <div className={styles.mobileBack} data-retracted={retracted ? "" : undefined}>
+      <Button
+        aria-label={t("nav.back")}
+        icon={<ArrowLeft aria-hidden="true" />}
+        size="lg"
+        style={{ "--lg-control-size": "44px" } as CSSProperties}
+        title={t("nav.back")}
+        type="button"
+        onClick={() => {
+          if (appHistoryIndex() > 0) {
+            navigate(-1);
+            return;
+          }
+          // A deep link into the installed app has no entry to return to, so it starts over at Records.
+          navigate(fallback, { replace: true });
+        }}
+      />
+    </div>
+  );
+}
+
+function AccountControls() {
   const hydrated = useHydrated();
   const { isLoaded, user } = useUser();
   const { openSignIn, signOut } = useClerk();
@@ -111,7 +167,7 @@ function AccountControls({ signInSize = "sm" }: { signInSize?: "sm" | "md" }) {
 
   if (!user) {
     return (
-      <Button size={signInSize} type="button" onClick={() => openSignIn()}>
+      <Button size="sm" type="button" onClick={() => openSignIn()}>
         {t("nav.signIn")}
       </Button>
     );
@@ -157,18 +213,18 @@ function AccountControls({ signInSize = "sm" }: { signInSize?: "sm" | "md" }) {
 export function AppShell({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   const { pathname } = useLocation();
+  const backFallback = titlePath.test(pathname) ? "/" : null;
 
   return (
-    <div className={styles.shell} data-home={pathname === "/" ? "true" : undefined}>
+    <div
+      className={styles.shell}
+      data-back={backFallback === null ? undefined : "true"}
+      data-home={pathname === "/" ? "true" : undefined}
+    >
       <a className={styles.skipLink} href="#main-content">
         {t("nav.skip")}
       </a>
-      <header className={styles.mobileBar}>
-        <Link aria-label={t("nav.brandHome")} className={styles.mobileBrand} to="/">
-          <BrandLockup />
-        </Link>
-        <AccountControls signInSize="md" />
-      </header>
+      <MobileBackButton fallback={backFallback} key={pathname} />
       <div className={styles.frame}>
         <div className={styles.rail}>
           <RailNav />

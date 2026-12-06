@@ -19,7 +19,8 @@
 main [data-title-canvas] {
   width: 100vw;
   height: clamp(13rem, 34vw, 30rem);
-  margin-top: calc(var(--space-6) * -1);
+  /* Cancel the page's top inset, including the phone's status bar and the room the back control takes. */
+  margin-top: calc(-1 * (var(--space-6) + 3.5rem + env(safe-area-inset-top, 0px)));
   margin-inline: calc(50% - 50vw);
   border-radius: 0;
 }
