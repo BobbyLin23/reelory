@@ -92,8 +92,10 @@ const useTitleActions = ({
       });
       await queryClient.invalidateQueries({ queryKey: orpc.library.list.key() });
       // Records and its sidebar counts read the overview, so a status change
-      // refreshes that cache along with this title's entry.
+      // refreshes that cache along with this title's entry. Lists read the
+      // watched shelf too, so their cards gain or lose the sign at once.
       await queryClient.invalidateQueries({ queryKey: orpc.library.overview.key() });
+      await queryClient.invalidateQueries({ queryKey: orpc.lists.get.key() });
       saved = true;
     } catch (error) {
       setStatusError(

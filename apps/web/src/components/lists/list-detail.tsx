@@ -1,6 +1,7 @@
 import type { TmdbMediaSummary } from "@reelory/api/tmdb/schemas";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ListVideo, SearchX, Trash2 } from "lucide-react";
+import { Glass } from "glisse";
+import { ArrowLeft, Check, ListVideo, SearchX, Trash2 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type {
   CSSProperties,
@@ -43,6 +44,7 @@ interface TitleRef {
 
 interface ListItemRef extends TitleRef {
   id: string;
+  watched: boolean;
 }
 
 type TitleSummary = Extract<TmdbMediaSummary, { mediaType: "movie" | "tv" }>;
@@ -90,7 +92,7 @@ const TitleCard = ({
   onRemove: () => void;
   removing: boolean;
   title: ListTitle | null | undefined;
-  titleRef: TitleRef;
+  titleRef: ListItemRef;
 }) => {
   const { locale, t } = useI18n();
   const poster = tmdbImageUrl(title?.posterPath ?? null, "w500");
@@ -104,17 +106,25 @@ const TitleCard = ({
         onClickCapture={drag.onClickCapture}
         onKeyDown={drag.onKeyDown}
       >
-        <span
-          aria-hidden="true"
-          className={styles.poster}
-          onContextMenu={drag.onContextMenu}
-          onPointerCancel={drag.onPointerCancel}
-          onPointerDown={drag.onPointerDown}
-          onPointerMove={drag.onPointerMove}
-          onPointerUp={drag.onPointerUp}
-        >
-          {poster === null ? null : <img alt="" draggable={false} src={poster} />}
-        </span>
+        <div className={styles.posterWrap}>
+          <span
+            aria-hidden="true"
+            className={styles.poster}
+            onContextMenu={drag.onContextMenu}
+            onPointerCancel={drag.onPointerCancel}
+            onPointerDown={drag.onPointerDown}
+            onPointerMove={drag.onPointerMove}
+            onPointerUp={drag.onPointerUp}
+          >
+            {poster === null ? null : <img alt="" draggable={false} src={poster} />}
+          </span>
+          {titleRef.watched ? (
+            <Glass className={styles.watchedSign} variant="regular">
+              <Check aria-hidden="true" size={14} strokeWidth={2} />
+              <span>{t("lists.watched")}</span>
+            </Glass>
+          ) : null}
+        </div>
         <span className={styles.titleCopy}>
           <span className={styles.cardTitle}>{titleName(title, locale)}</span>
           <span className={styles.meta}>{titleMeta(title, titleRef.mediaType, locale)}</span>

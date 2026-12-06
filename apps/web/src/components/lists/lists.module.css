@@ -188,6 +188,11 @@
   }
 }
 
+.posterWrap {
+  position: relative;
+  min-width: 0;
+}
+
 .poster {
   aspect-ratio: 2 / 3;
   overflow: hidden;
@@ -203,6 +208,29 @@
   height: 100%;
   object-fit: cover;
   transition: transform var(--duration-spring) var(--ease-spring);
+}
+
+/* A frost keeps the check and label readable over any poster, and the poster keeps the drag gesture. */
+.watchedSign {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-start: var(--space-2);
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-pill);
+  color: var(--foreground);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.watchedSign svg {
+  flex: none;
 }
 
 .titleCopy {

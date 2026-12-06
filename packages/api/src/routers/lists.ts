@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import { listItems, lists } from "@reelory/db/schema";
+import { libraryEntries, listItems, lists } from "@reelory/db/schema";
 import type { MediaType } from "@reelory/db/schema";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -129,17 +129,36 @@ export const listsRouter = {
 
   get: protectedProcedure.input(z.object({ id: listId })).handler(async ({ context, input }) => {
     const list = await requireOwnedList(context.db, context.auth.userId, input.id);
-    const items = await context.db
+    // Watched is the shelf the title sits on, not its watch history: unwatching
+    // removes the shelf entry but keeps the log, and must clear this mark too.
+    const rows = await context.db
       .select({
         id: listItems.id,
         mediaType: listItems.mediaType,
         tmdbId: listItems.tmdbId,
+        watchedEntryId: libraryEntries.id,
       })
       .from(listItems)
+      .leftJoin(
+        libraryEntries,
+        and(
+          eq(libraryEntries.userId, context.auth.userId),
+          eq(libraryEntries.tmdbId, listItems.tmdbId),
+          eq(libraryEntries.mediaType, listItems.mediaType),
+          eq(libraryEntries.status, "watched"),
+        ),
+      )
       .where(eq(listItems.listId, list.id))
       .orderBy(asc(listItems.position), asc(listItems.addedAt), asc(listItems.id));
 
-    return { id: list.id, items, name: list.name };
+    return {
+      id: list.id,
+      items: rows.map(({ watchedEntryId, ...item }) => ({
+        ...item,
+        watched: watchedEntryId !== null,
+      })),
+      name: list.name,
+    };
   }),
 
   // Every list belongs to one user. Titles stay in the order they were added, and

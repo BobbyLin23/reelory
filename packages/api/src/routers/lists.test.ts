@@ -218,6 +218,51 @@ test("reorders a list, keeps it after reload, and shows the new order in the pre
   expect(appended.items.map(({ tmdbId }) => tmdbId)).toEqual([5, 4, 3, 2, 1, 6]);
 });
 
+test("marks only titles on the caller's Watched shelf, and unwatching clears the mark", async () => {
+  const alice = rpc("lists-watched-alice");
+  const bob = rpc("lists-watched-bob");
+  const list = await alice.lists.create({ name: "Seen and queued" });
+  const seen = { mediaType: "movie", tmdbId: 301 } as const;
+  const queued = { mediaType: "movie", tmdbId: 302 } as const;
+  const loggedOnly = { mediaType: "tv", tmdbId: 303 } as const;
+  const watchedByBob = { mediaType: "movie", tmdbId: 304 } as const;
+  for (const title of [seen, queued, loggedOnly, watchedByBob]) {
+    await alice.lists.addItem({ ...title, listId: list.id });
+  }
+
+  await alice.library.setStatus({ ...seen, snapshot, status: "watched" });
+  await alice.library.setStatus({ ...queued, snapshot, status: "want" });
+  await alice.watch.log({ ...loggedOnly, episode: 1, season: 1 });
+  await bob.library.setStatus({ ...watchedByBob, snapshot, status: "watched" });
+
+  const marks = async () => {
+    const { items } = await alice.lists.get({ id: list.id });
+    return Object.fromEntries(
+      items.map(({ mediaType, tmdbId, watched }) => [`${mediaType}:${tmdbId}`, watched]),
+    );
+  };
+
+  // A watch log alone leaves a series in Watching, and another user's Watched
+  // shelf is not Alice's, so neither gets the sign.
+  expect(await marks()).toEqual({
+    "movie:301": true,
+    "movie:302": false,
+    "movie:304": false,
+    "tv:303": false,
+  });
+
+  // The watch log survives Unwatch, but the sign follows the Watched shelf.
+  await alice.watch.log(seen);
+  expect(await alice.library.unwatch(seen)).toEqual({ removed: true });
+  expect(await alice.watch.list(seen)).toHaveLength(1);
+  expect(await marks()).toEqual({
+    "movie:301": false,
+    "movie:302": false,
+    "movie:304": false,
+    "tv:303": false,
+  });
+});
+
 test("rejects reordering a foreign list or a stale item set", async () => {
   const alice = rpc("lists-reorder-owner");
   const bob = rpc("lists-reorder-other");
