@@ -24,7 +24,7 @@ import { useI18n } from "@/i18n/i18n";
 import type { Locale } from "@/i18n/locale";
 import { translate } from "@/i18n/messages";
 import type { MediaType } from "@/utils/media";
-import { tmdbImageUrl, yearFromDate } from "@/utils/media";
+import { originalTitleOf, titleWithOriginal, tmdbImageUrl, yearFromDate } from "@/utils/media";
 import { orpc } from "@/utils/orpc";
 import { useTmdbSearchInput } from "@/utils/use-tmdb-search-input";
 
@@ -96,6 +96,11 @@ const TitleCard = ({
 }) => {
   const { locale, t } = useI18n();
   const poster = tmdbImageUrl(title?.posterPath ?? null, "w500");
+  const original = title?.originalTitle ?? null;
+  const removeTitle =
+    title === null || title === undefined
+      ? t("lists.titles")
+      : titleWithOriginal(title.title, title.originalTitle);
   return (
     <>
       <Link
@@ -127,13 +132,19 @@ const TitleCard = ({
         </div>
         <span className={styles.titleCopy}>
           <span className={styles.cardTitle}>{titleName(title, locale)}</span>
+          {original === null ? null : (
+            <span className={styles.originalTitle}>
+              <span className="sr-only">{t("media.originalTitle")}: </span>
+              {original}
+            </span>
+          )}
           <span className={styles.meta}>{titleMeta(title, titleRef.mediaType, locale)}</span>
         </span>
       </Link>
       <Button
         aria-label={t("lists.removeFrom", {
           list: listName,
-          title: title?.title ?? t("lists.titles"),
+          title: removeTitle,
         })}
         className={styles.removeButton}
         loading={removing}
@@ -235,7 +246,7 @@ const TitleGrid = ({
   };
 
   const clearPending = () => {
-    const current = pendingRef.current;
+    const { current } = pendingRef;
     if (current !== null && current.timer !== null) {
       clearTimeout(current.timer);
     }
@@ -251,7 +262,7 @@ const TitleGrid = ({
 
   useEffect(
     () => () => {
-      const current = pendingRef.current;
+      const { current } = pendingRef;
       if (current !== null && current.timer !== null) {
         clearTimeout(current.timer);
       }
@@ -334,7 +345,7 @@ const TitleGrid = ({
       return;
     }
     pending.timer = setTimeout(() => {
-      const current = pendingRef.current;
+      const { current } = pendingRef;
       if (current === null || current.pointerId !== pointerId) {
         return;
       }
@@ -554,7 +565,11 @@ const SearchResults = ({
             tmdbId: result.id,
           };
           const key = listTitleKey(titleRef);
-          const title = result.mediaType === "movie" ? result.title : result.name;
+          const name = result.mediaType === "movie" ? result.title : result.name;
+          const original = originalTitleOf(
+            name,
+            result.mediaType === "movie" ? result.originalTitle : result.originalName,
+          );
           const year = yearFromDate(
             result.mediaType === "movie" ? result.releaseDate : result.firstAirDate,
           );
@@ -565,7 +580,13 @@ const SearchResults = ({
                 {poster === null ? null : <img alt="" src={poster} />}
               </span>
               <span className={styles.resultCopy}>
-                <span className={styles.cardTitle}>{title}</span>
+                <span className={styles.cardTitle}>{name}</span>
+                {original === null ? null : (
+                  <span className={styles.originalTitle}>
+                    <span className="sr-only">{t("media.originalTitle")}: </span>
+                    {original}
+                  </span>
+                )}
                 <span className={styles.meta}>
                   {year ?? t("common.noYear")} · {kindLabel(titleRef.mediaType, locale)}
                 </span>

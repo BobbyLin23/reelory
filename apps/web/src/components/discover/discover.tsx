@@ -15,7 +15,7 @@ import { StaggerItem } from "@/components/motion/stagger-item";
 import { useI18n } from "@/i18n/i18n";
 import type { Locale } from "@/i18n/locale";
 import { translate } from "@/i18n/messages";
-import { formatVote, tmdbImageUrl, yearFromDate } from "@/utils/media";
+import { formatVote, originalTitleOf, tmdbImageUrl, yearFromDate } from "@/utils/media";
 import { orpc } from "@/utils/orpc";
 import { useTmdbSearchInput } from "@/utils/use-tmdb-search-input";
 
@@ -36,6 +36,16 @@ const kindLabel = (mediaType: TmdbMediaSummary["mediaType"], locale: Locale): st
 
 const summaryTitle = (result: TmdbMediaSummary): string =>
   result.mediaType === "movie" ? result.title : result.name;
+
+const summaryOriginalTitle = (result: TmdbMediaSummary): string | null => {
+  if (result.mediaType === "person") {
+    return null;
+  }
+  return originalTitleOf(
+    summaryTitle(result),
+    result.mediaType === "movie" ? result.originalTitle : result.originalName,
+  );
+};
 
 const summaryYear = (result: TmdbMediaSummary): number | null => {
   if (result.mediaType === "movie") {
@@ -64,9 +74,10 @@ const summaryMeta = (result: TmdbMediaSummary, locale: Locale): string => {
 };
 
 const PosterCard = ({ result }: { result: TmdbMediaSummary }) => {
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
   const poster = tmdbImageUrl(summaryPoster(result), "w500");
   const path = titlePath(result);
+  const original = summaryOriginalTitle(result);
   const body = (
     <>
       <div aria-hidden="true" className={styles.poster}>
@@ -75,6 +86,12 @@ const PosterCard = ({ result }: { result: TmdbMediaSummary }) => {
       <p className={styles.cardTitle} title={summaryTitle(result)}>
         {summaryTitle(result)}
       </p>
+      {original === null ? null : (
+        <p className={styles.originalTitle}>
+          <span className={styles.visuallyHidden}>{t("media.originalTitle")}: </span>
+          {original}
+        </p>
+      )}
       <p className={styles.meta}>{summaryMeta(result, locale)}</p>
     </>
   );
@@ -139,6 +156,7 @@ const HeroSlides = ({ titles }: { titles: TmdbTitleSummary[] }) => {
       {slides.map((title, index) => {
         const backdrop = tmdbImageUrl(title.backdropPath, "w780");
         const year = summaryYear(title);
+        const original = summaryOriginalTitle(title);
         return (
           <Link
             className={styles.hero}
@@ -154,6 +172,12 @@ const HeroSlides = ({ titles }: { titles: TmdbTitleSummary[] }) => {
               <span className={styles.heroTitle} title={summaryTitle(title)}>
                 {summaryTitle(title)}
               </span>
+              {original === null ? null : (
+                <span className={styles.heroOriginalTitle}>
+                  <span className={styles.visuallyHidden}>{t("media.originalTitle")}: </span>
+                  {original}
+                </span>
+              )}
               <span className={styles.heroMeta}>
                 {title.voteAverage > 0 ? (
                   <span className={styles.score}>

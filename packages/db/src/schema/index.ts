@@ -38,6 +38,7 @@ export const libraryEntries = sqliteTable(
       .primaryKey()
       .$defaultFn(() => crypto.randomUUID()),
     mediaType: text("media_type", { enum: MEDIA_TYPES }).notNull(),
+    originalTitle: text("original_title"),
     posterPath: text("poster_path"),
     status: text("status", { enum: LIBRARY_STATUSES }).notNull(),
     title: text("title").notNull(),

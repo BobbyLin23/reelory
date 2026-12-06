@@ -1,15 +1,18 @@
 import { ORPCError } from "@orpc/server";
 import { LIBRARY_STATUSES, libraryEntries, watchEntries } from "@reelory/db/schema";
-import { and, desc, eq, ne } from "drizzle-orm";
+import { and, count, desc, eq, isNull, ne } from "drizzle-orm";
 import { z } from "zod";
 
 import { protectedProcedure } from "../index";
 import { titleKey } from "./title-key";
 
 const status = z.enum(LIBRARY_STATUSES);
+/** Old snapshots get their production title one home load at a time. */
+const BACKFILL_LIMIT = 50;
 
 const snapshot = z.object({
   genres: z.array(z.string().trim().min(1).max(100)).max(50),
+  originalTitle: z.string().trim().min(1).max(500).nullable().optional(),
   posterPath: z
     .string()
     .regex(/^\/[\w-]+\.[a-zA-Z0-9]+$/u)
@@ -125,6 +128,66 @@ export const libraryRouter = {
         };
       }),
     };
+  }),
+
+  // Snapshots saved before the original title existed have a null column. Fill
+  // them from TMDB without touching the localized title, year, or update order.
+  // A title TMDB no longer serves stays null and is retried on a later load.
+  backfillOriginalTitles: protectedProcedure.handler(async ({ context }) => {
+    const entries = await context.db
+      .select({
+        id: libraryEntries.id,
+        mediaType: libraryEntries.mediaType,
+        title: libraryEntries.title,
+        tmdbId: libraryEntries.tmdbId,
+      })
+      .from(libraryEntries)
+      .where(
+        and(eq(libraryEntries.userId, context.auth.userId), isNull(libraryEntries.originalTitle)),
+      )
+      .limit(BACKFILL_LIMIT);
+
+    const originals = await Promise.all(
+      entries.map(async (entry) => {
+        try {
+          const detail =
+            entry.mediaType === "movie"
+              ? await context.tmdb.movie.detail({ id: entry.tmdbId })
+              : await context.tmdb.tv.detail({ id: entry.tmdbId });
+          const original = (
+            "originalTitle" in detail ? detail.originalTitle : detail.originalName
+          ).trim();
+          return {
+            id: entry.id,
+            originalTitle: original.length > 0 ? original : entry.title,
+          };
+        } catch {
+          return null;
+        }
+      }),
+    );
+    const updates = originals.filter((update) => update !== null);
+    const statements = updates.map((update) =>
+      context.db
+        .update(libraryEntries)
+        .set({ originalTitle: update.originalTitle })
+        .where(
+          and(eq(libraryEntries.userId, context.auth.userId), eq(libraryEntries.id, update.id)),
+        ),
+    );
+    const [firstStatement, ...restStatements] = statements;
+    if (firstStatement !== undefined) {
+      await context.db.batch([firstStatement, ...restStatements]);
+    }
+
+    const remaining = await context.db
+      .select({ total: count() })
+      .from(libraryEntries)
+      .where(
+        and(eq(libraryEntries.userId, context.auth.userId), isNull(libraryEntries.originalTitle)),
+      )
+      .get();
+    return { remaining: remaining?.total ?? 0, updated: updates.length };
   }),
 
   list: protectedProcedure

@@ -37,6 +37,7 @@ beforeAll(async () => {
     "20261119121921_melodic_satana",
     "20261125094326_quick_giant_man",
     "20261201020017_viewing_provider",
+    "20261206131826_rare_hannibal_king",
   ].map((directory) =>
     Bun.file(new URL(`../../../db/src/migrations/${directory}/migration.sql`, import.meta.url)),
   );
@@ -51,11 +52,11 @@ afterAll(async () => {
   await miniflare.dispose();
 });
 
-const rpc = (userId: string | null): AppRouterClient =>
+const rpc = (userId: string | null, tmdbClient: Context["tmdb"] = tmdb): AppRouterClient =>
   createORPCClient(
     new RPCLink({
       fetch: async (request) => {
-        const context = { auth: userId ? { userId } : null, db, tmdb };
+        const context = { auth: userId ? { userId } : null, db, tmdb: tmdbClient };
         const result = await handler.handle(request, { context, prefix: "/rpc" });
         return result.matched ? result.response : new Response(null, { status: 404 });
       },
@@ -65,13 +66,20 @@ const rpc = (userId: string | null): AppRouterClient =>
 
 const tv = { mediaType: "tv", tmdbId: 42 } as const;
 const movie = { mediaType: "movie", tmdbId: 42 } as const;
-const snapshot = { genres: ["剧情"], posterPath: "/title.jpg", title: "剧集", year: 2025 };
+const snapshot = {
+  genres: ["剧情"],
+  originalTitle: "将軍",
+  posterPath: "/title.jpg",
+  title: "剧集",
+  year: 2025,
+};
 
 test("rejects unauthenticated requests to every new procedure", async () => {
   const anonymous = rpc(null);
   const id = crypto.randomUUID();
   const requests = [
     anonymous.library.list(),
+    anonymous.library.backfillOriginalTitles(),
     anonymous.library.overview(),
     anonymous.library.removeWant(tv),
     anonymous.library.unwatch(tv),
@@ -111,6 +119,56 @@ test("upserts one localized library snapshot per user and title, then filters an
   expect(await alice.library.list({ status: "watching" })).toHaveLength(2);
   expect(await bob.library.list()).toEqual([otherUser]);
   expect(updated).toMatchObject(snapshot);
+});
+
+test("fills missing original titles once without reordering saved entries", async () => {
+  const user = "backfill-user";
+  const legacy = { genres: [], posterPath: null, title: "剧集", year: 2025 };
+  const legacySeries = await rpc(user).library.setStatus({
+    ...tv,
+    snapshot: legacy,
+    status: "want",
+    tmdbId: 9001,
+  });
+  const legacyFilm = await rpc(user).library.setStatus({
+    ...movie,
+    snapshot: { ...legacy, title: "电影" },
+    status: "watched",
+    tmdbId: 9002,
+  });
+  expect(legacySeries.originalTitle).toBeNull();
+  expect(legacyFilm.originalTitle).toBeNull();
+
+  const requests: string[] = [];
+  const fakeTmdb = createTmdbClient({
+    apiKey: "test",
+    fetch: Object.assign(
+      (input: Parameters<typeof fetch>[0]) => {
+        const url = new URL(input.toString());
+        requests.push(url.pathname);
+        if (url.pathname === "/3/tv/9001") {
+          return Promise.resolve(Response.json({ id: 9001, original_name: "Original series" }));
+        }
+        if (url.pathname === "/3/movie/9002") {
+          return Promise.resolve(Response.json({ id: 9002, original_title: "Original film" }));
+        }
+        return Promise.resolve(new Response(null, { status: 404 }));
+      },
+      { preconnect: fetch.preconnect },
+    ),
+  });
+  const actor = rpc(user, fakeTmdb);
+  const before = await actor.library.list();
+
+  expect(await actor.library.backfillOriginalTitles()).toEqual({ remaining: 0, updated: 2 });
+  const after = await actor.library.list();
+  expect(after.map(({ id }) => id)).toEqual(before.map(({ id }) => id));
+  expect(after.map(({ updatedAt }) => updatedAt)).toEqual(before.map(({ updatedAt }) => updatedAt));
+  expect(after.find(({ tmdbId }) => tmdbId === 9001)?.originalTitle).toBe("Original series");
+  expect(after.find(({ tmdbId }) => tmdbId === 9002)?.originalTitle).toBe("Original film");
+  expect(requests.toSorted()).toEqual(["/3/movie/9002", "/3/tv/9001"]);
+
+  expect(await actor.library.backfillOriginalTitles()).toEqual({ remaining: 0, updated: 0 });
 });
 
 test("removes only the caller's Want entry, sparing watches, lists, and newer statuses", async () => {
@@ -487,6 +545,54 @@ test("rejects invalid status, watch dates, ratings, and inconsistent episode fie
   ];
   for (const result of await Promise.allSettled(requests)) {
     expect(result).toMatchObject({ reason: { code: "BAD_REQUEST" }, status: "rejected" });
+  }
+});
+
+test("adds an original title column without touching saved library entries", async () => {
+  const legacy = new Miniflare(
+    convertV4MiniflareOptions({
+      d1Databases: ["DB"],
+      modules: true,
+      script: "export default {}",
+    }),
+  );
+  try {
+    const d1 = await legacy.getD1Database("DB");
+    const run = async (directory: string) => {
+      const sql = await Bun.file(
+        new URL(`../../../db/src/migrations/${directory}/migration.sql`, import.meta.url),
+      ).text();
+      await d1.batch(
+        sql.split("--> statement-breakpoint").map((statement) => d1.prepare(statement.trim())),
+      );
+    };
+    await run("20261119121921_melodic_satana");
+    await d1
+      .prepare(
+        "INSERT INTO library_entries (created_at, genres, id, media_type, status, title, tmdb_id, updated_at, user_id, year) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      )
+      .bind(
+        1_700_000_000_000,
+        "[]",
+        "legacy-library",
+        "tv",
+        "watched",
+        "剧集",
+        42,
+        1_700_000_000_000,
+        "legacy-user",
+        2025,
+      )
+      .run();
+
+    await run("20261206131826_rare_hannibal_king");
+    expect(
+      await d1
+        .prepare("SELECT title, original_title FROM library_entries WHERE id = 'legacy-library'")
+        .first(),
+    ).toEqual({ original_title: null, title: "剧集" });
+  } finally {
+    await legacy.dispose();
   }
 });
 

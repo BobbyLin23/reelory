@@ -212,6 +212,17 @@
   white-space: nowrap;
 }
 
+/* The production title sits under the localized one only when they differ. */
+.originalTitle {
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .meta {
   display: flex;
   min-width: 0;
@@ -226,8 +237,14 @@
 
 .watchMeta {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);
+}
+
+/* The localized date is a unit; it wraps before it breaks inside a day number. */
+.dateFull {
+  white-space: nowrap;
 }
 
 /* The phone cards use the ISO date so a localized date never wraps at three columns. */
@@ -235,10 +252,15 @@
   display: none;
 }
 
+.watchDivider {
+  margin-inline-end: var(--space-1);
+}
+
 .rating {
   display: inline-flex;
   align-items: center;
   gap: 2px;
+  white-space: nowrap;
 }
 
 .star {
@@ -383,7 +405,12 @@
     display: inline;
   }
 
+  .originalTitle {
+    font-size: var(--text-xs);
+  }
+
   .watchMeta {
+    flex-wrap: nowrap;
     white-space: nowrap;
   }
 }

@@ -93,6 +93,8 @@ interface RawMediaSummary {
   media_type?: string;
   title?: string;
   name?: string;
+  original_title?: string;
+  original_name?: string;
   overview?: string;
   poster_path?: string | null;
   profile_path?: string | null;
@@ -308,6 +310,7 @@ const toMovieSummary = (raw: RawMediaSummary): TmdbTitleSummary => ({
   genreIds: raw.genre_ids ?? [],
   id: raw.id,
   mediaType: "movie",
+  originalTitle: raw.original_title ?? raw.title ?? raw.name ?? "",
   overview: raw.overview ?? "",
   popularity: raw.popularity ?? 0,
   posterPath: raw.poster_path ?? null,
@@ -324,6 +327,7 @@ const toTvSummary = (raw: RawMediaSummary): TmdbTitleSummary => ({
   id: raw.id,
   mediaType: "tv",
   name: raw.name ?? raw.title ?? "",
+  originalName: raw.original_name ?? raw.name ?? raw.title ?? "",
   overview: raw.overview ?? "",
   popularity: raw.popularity ?? 0,
   posterPath: raw.poster_path ?? null,

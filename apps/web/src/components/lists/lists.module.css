@@ -247,6 +247,15 @@
   white-space: nowrap;
 }
 
+.originalTitle {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Removal is a quiet translucent grey corner control: flush to the poster's top and right, shaped to its rounded corner. */
 .titleCard .removeButton {
   --remove-tint: color-mix(in oklab, var(--foreground) 14%, var(--background));

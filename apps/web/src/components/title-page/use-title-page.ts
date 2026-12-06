@@ -5,7 +5,13 @@ import { useI18n } from "@/i18n/i18n";
 import type { Locale } from "@/i18n/locale";
 import { translate } from "@/i18n/messages";
 import type { LibraryStatus } from "@/utils/media";
-import { formatRuntime, librarySnapshot, tmdbImageUrl, yearFromDate } from "@/utils/media";
+import {
+  formatRuntime,
+  librarySnapshot,
+  originalTitleOf,
+  tmdbImageUrl,
+  yearFromDate,
+} from "@/utils/media";
 import { orpc } from "@/utils/orpc";
 
 export const errorCode = (error: unknown): string | undefined => {
@@ -57,6 +63,7 @@ const useTitleQueries = (mediaType: "movie" | "tv", tmdbId: number) => {
 const useTitleActions = ({
   genres,
   mediaType,
+  originalTitle,
   posterPath,
   title,
   tmdbId,
@@ -64,6 +71,7 @@ const useTitleActions = ({
 }: {
   genres: readonly { name: string }[];
   mediaType: "movie" | "tv";
+  originalTitle: string | null;
   posterPath: string | null;
   title: string;
   tmdbId: number;
@@ -86,7 +94,7 @@ const useTitleActions = ({
     try {
       await setStatus.mutateAsync({
         mediaType,
-        snapshot: librarySnapshot({ genres, posterPath, title, year }),
+        snapshot: librarySnapshot({ genres, originalTitle, posterPath, title, year }),
         status,
         tmdbId,
       });
@@ -120,6 +128,15 @@ const useTitleActions = ({
 const first = <T>(left: T | undefined, right: T | undefined, fallback: T) =>
   left ?? right ?? fallback;
 
+const originalTitleFor = (
+  movie: ReturnType<typeof useTitleQueries>["movie"],
+  tv: ReturnType<typeof useTitleQueries>["tv"],
+) =>
+  originalTitleOf(
+    first(movie?.title, tv?.name, ""),
+    first(movie?.originalTitle, tv?.originalName, ""),
+  );
+
 const titleSnapshot = (
   movie: ReturnType<typeof useTitleQueries>["movie"],
   tv: ReturnType<typeof useTitleQueries>["tv"],
@@ -127,6 +144,7 @@ const titleSnapshot = (
 ) => ({
   backdropUrl: tmdbImageUrl(first(movie?.backdropPath, tv?.backdropPath, null), "w1280"),
   creators: tv?.createdBy ?? [],
+  originalTitle: originalTitleFor(movie, tv),
   overview: first(movie?.overview, tv?.overview, ""),
   posterPath: first(movie?.posterPath, tv?.posterPath, null),
   runtimeLabel: formatRuntime(first(movie?.runtime, tv?.episodeRunTime[0], null), locale),
@@ -145,6 +163,7 @@ export const useTitlePage = (mediaType: "movie" | "tv", tmdbId: number) => {
   const actions = useTitleActions({
     genres: queries.genres,
     mediaType,
+    originalTitle: snapshot.originalTitle,
     posterPath: snapshot.posterPath,
     title: snapshot.title,
     tmdbId,

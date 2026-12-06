@@ -13,7 +13,7 @@ import { AddToListDialog } from "@/components/lists/add-to-list-dialog";
 import { UnwatchDialog } from "@/components/unwatch-dialog";
 import { useI18n } from "@/i18n/i18n";
 import type { LibraryStatus } from "@/utils/media";
-import { formatVote, seasonProgress, tmdbImageUrl } from "@/utils/media";
+import { formatVote, seasonProgress, titleWithOriginal, tmdbImageUrl } from "@/utils/media";
 
 import { LogSheet } from "./log-sheet";
 import { MarkEpisodesDialog } from "./mark-episodes-dialog";
@@ -140,6 +140,19 @@ const WatchedButtons = ({
   );
 };
 
+const HeroOriginalTitle = ({ title }: { title: string | null }) => {
+  const { t } = useI18n();
+  if (title === null) {
+    return null;
+  }
+  return (
+    <p className={styles.originalTitle}>
+      <span className="sr-only">{t("media.originalTitle")}: </span>
+      {title}
+    </p>
+  );
+};
+
 const TitleHero = ({
   backdropUrl,
   genres,
@@ -149,6 +162,7 @@ const TitleHero = ({
   onRemoveWant,
   onUnwatch,
   onWant,
+  originalTitle,
   overview,
   pendingStatus,
   posterPath,
@@ -168,6 +182,7 @@ const TitleHero = ({
   onRemoveWant: () => void;
   onUnwatch: () => void;
   onWant: () => void;
+  originalTitle: string | null;
   overview: string;
   pendingStatus: LibraryStatus | null;
   posterPath: string | null;
@@ -186,6 +201,7 @@ const TitleHero = ({
   const wantSaved = libraryStatus === "want";
   // Watching and Watched are further along than Want, so neither offers it.
   const wantOffered = libraryStatus !== "watching" && libraryStatus !== "watched";
+  const fullTitle = titleWithOriginal(title, originalTitle);
 
   return (
     <div className={backdropUrl === null ? styles.intro : styles.introWithBackdrop}>
@@ -193,11 +209,12 @@ const TitleHero = ({
       <div className={paths.length > 0 ? styles.withPoster : styles.withoutPoster}>
         {paths.length > 0 ? (
           <div className={styles.artwork}>
-            <TitlePosters key={paths.join("|")} paths={paths} title={title} />
+            <TitlePosters key={paths.join("|")} paths={paths} title={fullTitle} />
           </div>
         ) : null}
         <header className={styles.header}>
           <h1 className={styles.title}>{title}</h1>
+          <HeroOriginalTitle title={originalTitle} />
           <p className={styles.meta}>
             {year === null ? null : <span>{year}</span>}
             {runtimeLabel === null ? null : <span>{runtimeLabel}</span>}
@@ -330,6 +347,7 @@ export const TitlePage = ({ mediaType, tmdbId }: TitlePageProps) => {
           backdropUrl={page.backdropUrl}
           genres={page.genres}
           libraryStatus={page.libraryStatus}
+          originalTitle={page.originalTitle}
           overview={page.overview}
           pendingStatus={page.pendingStatus}
           posterPath={page.posterPath}
@@ -396,14 +414,14 @@ export const TitlePage = ({ mediaType, tmdbId }: TitlePageProps) => {
       <RemoveWantDialog
         mediaType={mediaType}
         open={removeWantOpen}
-        title={page.title}
+        title={titleWithOriginal(page.title, page.originalTitle)}
         tmdbId={tmdbId}
         onOpenChange={setRemoveWantOpen}
       />
       <UnwatchDialog
         mediaType={mediaType}
         open={unwatchOpen}
-        title={page.title}
+        title={titleWithOriginal(page.title, page.originalTitle)}
         tmdbId={tmdbId}
         onOpenChange={setUnwatchOpen}
       />

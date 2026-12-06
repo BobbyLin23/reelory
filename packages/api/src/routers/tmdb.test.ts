@@ -157,6 +157,8 @@ test("serves paged Discover feeds and localized genre lists through RPC", async 
         {
           id,
           name: "电视节目",
+          original_name: "Original series",
+          original_title: "Original film",
           title: url.pathname.endsWith("/top_rated") ? "Top" : url.searchParams.get("region"),
         },
       ],
@@ -167,7 +169,7 @@ test("serves paged Discover feeds and localized genre lists through RPC", async 
 
   expect(await rpc.movie.upcoming({ ...cn, page: 2 })).toMatchObject({
     page: 2,
-    results: [{ mediaType: "movie", title: "CN" }],
+    results: [{ mediaType: "movie", originalTitle: "Original film", title: "CN" }],
     totalPages: 8,
     totalResults: 150,
   });
@@ -186,7 +188,7 @@ test("serves paged Discover feeds and localized genre lists through RPC", async 
   });
   expect(await rpc.tv.onTheAir(cn)).toMatchObject({
     page: 1,
-    results: [{ mediaType: "tv", name: "电视节目" }],
+    results: [{ mediaType: "tv", name: "电视节目", originalName: "Original series" }],
   });
   expect(await rpc.tv.topRated(cn)).toMatchObject({
     page: 1,
@@ -255,9 +257,9 @@ test("returns bounded film and series highlights for an actor from one cached mu
   expect(first.results).toMatchObject([
     {
       knownFor: [
-        { id: 22, mediaType: "movie", title: "沙丘" },
-        { id: 22, mediaType: "tv", name: "亢奋" },
-        { id: 23, mediaType: "tv" },
+        { id: 22, mediaType: "movie", originalTitle: "沙丘", title: "沙丘" },
+        { id: 22, mediaType: "tv", name: "亢奋", originalName: "亢奋" },
+        { id: 23, mediaType: "tv", originalName: "Another series" },
       ],
       mediaType: "person",
       name: "Zendaya",

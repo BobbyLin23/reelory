@@ -1,7 +1,7 @@
 import { useQueries } from "@tanstack/react-query";
 
 import type { MediaType } from "@/utils/media";
-import { yearFromDate } from "@/utils/media";
+import { originalTitleOf, yearFromDate } from "@/utils/media";
 import { orpc } from "@/utils/orpc";
 
 export interface ListTitleRef {
@@ -10,6 +10,7 @@ export interface ListTitleRef {
 }
 
 export interface ListTitle {
+  originalTitle: string | null;
   posterPath: string | null;
   title: string;
   year: number | null;
@@ -57,9 +58,11 @@ export const useListTitles = (refs: ListTitleRef[]): Map<string, ListTitle | nul
       continue;
     }
     const isMovie = "title" in data;
+    const title = isMovie ? data.title : data.name;
     titles.set(listTitleKey(ref), {
+      originalTitle: originalTitleOf(title, isMovie ? data.originalTitle : data.originalName),
       posterPath: data.posterPath,
-      title: isMovie ? data.title : data.name,
+      title,
       year: yearFromDate(isMovie ? data.releaseDate : data.firstAirDate),
     });
   }

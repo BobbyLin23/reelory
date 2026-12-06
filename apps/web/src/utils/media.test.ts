@@ -8,11 +8,13 @@ import {
   isMediaType,
   librarySnapshot,
   nextEpisode,
+  originalTitleOf,
   parseTmdbId,
   ratingToStars,
   seasonProgress,
   seriesTotals,
   starsToRating,
+  titleWithOriginal,
   tmdbImageUrl,
   toIsoDate,
   yearFromDate,
@@ -36,26 +38,62 @@ test("snapshots library metadata and maps half-star ratings to 1-10", () => {
   expect(
     librarySnapshot({
       genres: [{ name: " Drama " }, { name: "" }],
+      originalTitle: "  Fight Club  ",
       posterPath: "/poster.jpg",
       title: "  Fight Club  ",
       year: 1999,
     }),
   ).toEqual({
     genres: ["Drama"],
+    originalTitle: "Fight Club",
     posterPath: "/poster.jpg",
     title: "Fight Club",
     year: 1999,
   });
-  expect(librarySnapshot({ genres: [], posterPath: "poster.jpg", title: " ", year: null })).toEqual(
-    {
+  expect(
+    librarySnapshot({
       genres: [],
-      posterPath: null,
-      title: "Untitled",
+      originalTitle: "将軍",
+      posterPath: "poster.jpg",
+      title: "Shōgun",
       year: null,
-    },
-  );
+    }),
+  ).toEqual({
+    genres: [],
+    originalTitle: "将軍",
+    posterPath: null,
+    title: "Shōgun",
+    year: null,
+  });
+  expect(
+    librarySnapshot({
+      genres: [],
+      originalTitle: null,
+      posterPath: "poster.jpg",
+      title: " ",
+      year: null,
+    }),
+  ).toEqual({
+    genres: [],
+    originalTitle: "Untitled",
+    posterPath: null,
+    title: "Untitled",
+    year: null,
+  });
   const date = new Date(2026, 10, 20);
   expect(toIsoDate(date)).toBe("2026-11-20");
+});
+
+test("shows an original title only when it differs from the localized one", () => {
+  expect(originalTitleOf("Shōgun", "将軍")).toBe("将軍");
+  expect(originalTitleOf("Shogun", "Shogun")).toBeNull();
+  expect(originalTitleOf("Spider-Man", "Spider-Man")).toBeNull();
+  // Width and spacing differences are the same title, not a second one.
+  expect(originalTitleOf("Dune", " Ｄｕｎｅ ")).toBeNull();
+  expect(originalTitleOf("Dune", "")).toBeNull();
+  expect(originalTitleOf("Dune", null)).toBeNull();
+  expect(titleWithOriginal("Shōgun", "将軍")).toBe("Shōgun (将軍)");
+  expect(titleWithOriginal("Shōgun", null)).toBe("Shōgun");
 });
 
 const seasons = [

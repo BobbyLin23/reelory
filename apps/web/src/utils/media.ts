@@ -51,6 +51,28 @@ export const yearFromDate = (value: string | null): number | null => {
   return year >= 1 && year <= 9999 ? year : null;
 };
 
+const normalizedTitle = (value: string) =>
+  value.normalize("NFKC").replaceAll(/\s+/gu, " ").trim().toLowerCase();
+
+/**
+ * The production title when it says something the localized title does not.
+ * Repeating an identical title under every card would only add noise.
+ */
+export const originalTitleOf = (
+  localized: string,
+  original: string | null | undefined,
+): string | null => {
+  const value = original?.trim();
+  if (!value) {
+    return null;
+  }
+  return normalizedTitle(value) === normalizedTitle(localized) ? null : value;
+};
+
+/** A single label for dialog copy and accessible names. */
+export const titleWithOriginal = (title: string, original: string | null): string =>
+  original === null ? title : `${title} (${original})`;
+
 export const formatRuntime = (
   minutes: number | null | undefined,
   locale: Locale,
@@ -260,23 +282,31 @@ export const formatStars = (rating: number): string => {
 
 export const librarySnapshot = ({
   genres,
+  originalTitle,
   posterPath,
   title,
   year,
 }: {
   genres: readonly { name: string }[];
+  originalTitle: string | null;
   posterPath: string | null;
   title: string;
   year: number | null;
 }) => {
   const trimmedTitle = title.trim().slice(0, 500);
+  const savedTitle = trimmedTitle.length > 0 ? trimmedTitle : "Untitled";
+  const trimmedOriginal = originalTitle?.trim().slice(0, 500);
   return {
     genres: genres
       .map((genre) => genre.name.trim())
       .filter(Boolean)
       .slice(0, 50),
+    // Store the production title even when it matches today's localized one, so
+    // a later language change or a backfill can still tell it was captured.
+    originalTitle:
+      trimmedOriginal === undefined || trimmedOriginal.length === 0 ? savedTitle : trimmedOriginal,
     posterPath: posterPath !== null && POSTER_PATH.test(posterPath) ? posterPath : null,
-    title: trimmedTitle.length > 0 ? trimmedTitle : "Untitled",
+    title: savedTitle,
     year,
   };
 };

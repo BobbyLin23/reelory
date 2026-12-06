@@ -40,6 +40,7 @@ beforeAll(async () => {
     "../../../db/src/migrations/20261120070619_regular_post/migration.sql",
     "../../../db/src/migrations/20261125094326_quick_giant_man/migration.sql",
     "../../../db/src/migrations/20261201020017_viewing_provider/migration.sql",
+    "../../../db/src/migrations/20261206131826_rare_hannibal_king/migration.sql",
   ];
   const loaded = await Promise.all(
     migrations.map(async (path) => {

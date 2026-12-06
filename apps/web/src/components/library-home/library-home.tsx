@@ -1,7 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button as GlassButton } from "glisse";
 import { EyeOff, Search, Star } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import { Alert } from "@/components/arc/alert/alert";
@@ -21,9 +21,11 @@ import {
   formatWatchDate,
   isLibraryStatus,
   libraryStatusLabel,
+  originalTitleOf,
+  titleWithOriginal,
   tmdbImageUrl,
 } from "@/utils/media";
-import { orpc } from "@/utils/orpc";
+import { client, orpc } from "@/utils/orpc";
 
 import { AddTitleDialog } from "./add-title-dialog";
 
@@ -33,6 +35,7 @@ interface LibraryItem {
   id: string;
   latestWatch: { rating: number | null; watchedOn: string | null } | null;
   mediaType: MediaType;
+  originalTitle: string | null;
   posterPath: string | null;
   status: LibraryStatus;
   title: string;
@@ -68,7 +71,11 @@ const LibrarySearch = ({ entries }: { entries: LibraryItem[] | undefined }) => {
   const field = useRef<HTMLInputElement>(null);
   const term = query.trim().toLowerCase();
   const matches = term
-    ? (entries ?? []).filter((entry) => entry.title.toLowerCase().includes(term))
+    ? (entries ?? []).filter(
+        (entry) =>
+          entry.title.toLowerCase().includes(term) ||
+          entry.originalTitle?.toLowerCase().includes(term) === true,
+      )
     : [];
   let message = "";
   if (entries?.length === 0) {
@@ -124,25 +131,34 @@ const LibrarySearch = ({ entries }: { entries: LibraryItem[] | undefined }) => {
           </output>
           {matches.length > 0 ? (
             <ul aria-label={t("records.searchResultsLabel")} className={styles.searchResults}>
-              {matches.map((entry) => (
-                <li key={entry.id}>
-                  <Link className={styles.searchResult} to={titlePath(entry)}>
-                    <Poster className={styles.searchPoster} path={entry.posterPath} size="w185" />
-                    <span className={styles.searchCopy}>
-                      <span className={styles.cardTitle}>{entry.title}</span>
-                      <span className={styles.searchMeta}>
-                        {[
-                          kindLabel(entry.mediaType, t),
-                          entry.year,
-                          libraryStatusLabel(entry.status, locale),
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
+              {matches.map((entry) => {
+                const original = originalTitleOf(entry.title, entry.originalTitle);
+                return (
+                  <li key={entry.id}>
+                    <Link className={styles.searchResult} to={titlePath(entry)}>
+                      <Poster className={styles.searchPoster} path={entry.posterPath} size="w185" />
+                      <span className={styles.searchCopy}>
+                        <span className={styles.cardTitle}>{entry.title}</span>
+                        {original === null ? null : (
+                          <span className={styles.originalTitle}>
+                            <span className={styles.srOnly}>{t("media.originalTitle")}: </span>
+                            {original}
+                          </span>
+                        )}
+                        <span className={styles.searchMeta}>
+                          {[
+                            kindLabel(entry.mediaType, t),
+                            entry.year,
+                            libraryStatusLabel(entry.status, locale),
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
                       </span>
-                    </span>
-                  </Link>
-                </li>
-              ))}
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           ) : null}
         </div>
@@ -165,9 +181,9 @@ const WatchMeta = ({ watch }: { watch: LibraryItem["latestWatch"] }) => {
         {watch.watchedOn === null ? null : (
           <span className={styles.dateCompact}>{watch.watchedOn}</span>
         )}
-        {date !== null && rating !== null ? <span className={styles.watchDivider}>·</span> : null}
         {rating === null ? null : (
           <span className={styles.rating}>
+            {date === null ? null : <span className={styles.watchDivider}>·</span>}
             <Star className={styles.star} fill="currentColor" size={12} strokeWidth={0} />
             {rating}
           </span>
@@ -203,32 +219,43 @@ const PosterGrid = ({
 
   return (
     <ul className={styles.grid}>
-      {entries.map((entry, index) => (
-        <StaggerItem index={index} key={entry.id}>
-          <div className={styles.cardWrap}>
-            <Link className={styles.card} to={titlePath(entry)}>
-              <Poster className={styles.cardPoster} path={entry.posterPath} size="w500" />
-              <div className={styles.cardCopy}>
-                <p className={styles.cardTitle}>{entry.title}</p>
-                <TitleMeta entry={entry} />
-                <WatchMeta watch={entry.latestWatch} />
-              </div>
-            </Link>
-            {entry.status === "watched" ? (
-              <GlassButton
-                aria-haspopup="dialog"
-                aria-label={t("title.unwatchCard", { title: entry.title })}
-                className={styles.unwatch}
-                icon={<EyeOff aria-hidden="true" />}
-                size="sm"
-                title={t("title.unwatch")}
-                type="button"
-                onClick={() => onUnwatch(entry)}
-              />
-            ) : null}
-          </div>
-        </StaggerItem>
-      ))}
+      {entries.map((entry, index) => {
+        const original = originalTitleOf(entry.title, entry.originalTitle);
+        return (
+          <StaggerItem index={index} key={entry.id}>
+            <div className={styles.cardWrap}>
+              <Link className={styles.card} to={titlePath(entry)}>
+                <Poster className={styles.cardPoster} path={entry.posterPath} size="w500" />
+                <div className={styles.cardCopy}>
+                  <p className={styles.cardTitle}>{entry.title}</p>
+                  {original === null ? null : (
+                    <p className={styles.originalTitle} title={original}>
+                      <span className={styles.srOnly}>{t("media.originalTitle")}: </span>
+                      {original}
+                    </p>
+                  )}
+                  <TitleMeta entry={entry} />
+                  <WatchMeta watch={entry.latestWatch} />
+                </div>
+              </Link>
+              {entry.status === "watched" ? (
+                <GlassButton
+                  aria-haspopup="dialog"
+                  aria-label={t("title.unwatchCard", {
+                    title: titleWithOriginal(entry.title, original),
+                  })}
+                  className={styles.unwatch}
+                  icon={<EyeOff aria-hidden="true" />}
+                  size="sm"
+                  title={t("title.unwatch")}
+                  type="button"
+                  onClick={() => onUnwatch(entry)}
+                />
+              ) : null}
+            </div>
+          </StaggerItem>
+        );
+      })}
     </ul>
   );
 };
@@ -236,13 +263,40 @@ const PosterGrid = ({
 export const LibraryHome = () => {
   const { locale, t } = useI18n();
   const libraryQuery = useQuery(orpc.library.overview.queryOptions());
+  const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const [unwatchTarget, setUnwatchTarget] = useState<LibraryItem | null>(null);
+  const backfillRequested = useRef(false);
   const statusParam = searchParams.get("status");
   const status: LibraryStatus = isLibraryStatus(statusParam) ? statusParam : "want";
   const counts = libraryQuery.data?.counts ?? { want: 0, watched: 0, watching: 0 };
   const entries = libraryQuery.data?.entries ?? [];
   const visible = entries.filter((entry) => entry.status === status);
+
+  // Saved entries from before original titles were captured fill themselves in
+  // once per visit, so old shelves get the same treatment as new saves.
+  useEffect(() => {
+    const saved = libraryQuery.data?.entries;
+    if (
+      backfillRequested.current ||
+      saved === undefined ||
+      !saved.some((entry) => entry.originalTitle === null)
+    ) {
+      return;
+    }
+    backfillRequested.current = true;
+    const run = async () => {
+      try {
+        const { updated } = await client.library.backfillOriginalTitles();
+        if (updated > 0) {
+          await queryClient.invalidateQueries({ queryKey: orpc.library.overview.key() });
+        }
+      } catch {
+        // The next Records visit retries when TMDB is reachable again.
+      }
+    };
+    void run();
+  }, [libraryQuery.data, queryClient]);
 
   // The URL carries the status so the sidebar, the phone tabs, and a shared link all show the same shelf.
   const changeStatus = (value: string) => {
@@ -336,7 +390,10 @@ export const LibraryHome = () => {
         <UnwatchDialog
           mediaType={unwatchTarget.mediaType}
           open
-          title={unwatchTarget.title}
+          title={titleWithOriginal(
+            unwatchTarget.title,
+            originalTitleOf(unwatchTarget.title, unwatchTarget.originalTitle),
+          )}
           tmdbId={unwatchTarget.tmdbId}
           onOpenChange={(open) => {
             if (!open) {

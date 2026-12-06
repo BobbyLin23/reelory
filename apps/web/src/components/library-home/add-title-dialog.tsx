@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogTrigger } from "@/components/arc/dialog/di
 import { SearchField } from "@/components/arc/search-field/search-field";
 import { Skeleton } from "@/components/arc/skeleton/skeleton";
 import { useI18n } from "@/i18n/i18n";
-import { tmdbImageUrl, yearFromDate } from "@/utils/media";
+import { originalTitleOf, tmdbImageUrl, yearFromDate } from "@/utils/media";
 import { orpc } from "@/utils/orpc";
 import { useTmdbSearchInput } from "@/utils/use-tmdb-search-input";
 
@@ -84,6 +84,11 @@ export const AddTitleDialog = () => {
             const movie = title.mediaType === "movie";
             const year = yearFromDate(movie ? title.releaseDate : title.firstAirDate);
             const poster = tmdbImageUrl(title.posterPath, "w185");
+            const name = movie ? title.title : title.name;
+            const original = originalTitleOf(
+              name,
+              movie ? title.originalTitle : title.originalName,
+            );
 
             return (
               <li key={key}>
@@ -92,7 +97,13 @@ export const AddTitleDialog = () => {
                     {poster ? <img alt="" loading="lazy" src={poster} /> : null}
                   </span>
                   <span className={styles.searchCopy}>
-                    <span className={styles.cardTitle}>{movie ? title.title : title.name}</span>
+                    <span className={styles.cardTitle}>{name}</span>
+                    {original === null ? null : (
+                      <span className={styles.originalTitle}>
+                        <span className={styles.srOnly}>{t("media.originalTitle")}: </span>
+                        {original}
+                      </span>
+                    )}
                     <span className={styles.searchMeta}>
                       {[
                         movie ? t("common.film") : t("common.series"),
