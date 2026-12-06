@@ -1,13 +1,11 @@
 import "glisse/styles.css";
 import { useClerk, useUser } from "@clerk/react-router";
-import { Glass } from "glisse";
-import { ChartNoAxesColumn, Compass, House, ListVideo, Settings } from "lucide-react";
+import { Button, Glass } from "glisse";
+import { ChartNoAxesColumn, Compass, House, ListVideo, Moon, Settings, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router";
 
-import { Button } from "@/components/arc/button/button";
-import { ThemeSwitch } from "@/components/arc/theme-switch/theme-switch";
 import { UserMenu } from "@/components/arc/user-menu/user-menu";
 import { BrandLockup } from "@/components/brand-lockup";
 import { BrandMark } from "@/components/brand-mark";
@@ -70,6 +68,7 @@ function RailNav() {
         <BrandMark className={styles.brandMark} />
       </Link>
       <nav aria-label={t("nav.primary")} className={styles.railNav}>
+        <Glass aria-hidden="true" className={styles.railGlass} variant="regular" />
         <ul className={styles.railLinks}>
           {destinations.map(({ to, label, icon: Icon, end }) => (
             <li key={to}>
@@ -144,7 +143,7 @@ function AccountControls({ showThemeSwitch = false }: { showThemeSwitch?: boolea
       onSignOut={() => signOut({ redirectUrl: "/" })}
     />
   ) : (
-    <Button size="sm" variant="secondary" onClick={() => openSignIn()}>
+    <Button size={showThemeSwitch ? "md" : "sm"} type="button" onClick={() => openSignIn()}>
       {t("nav.signIn")}
     </Button>
   );
@@ -153,13 +152,16 @@ function AccountControls({ showThemeSwitch = false }: { showThemeSwitch?: boolea
     return account;
   }
 
+  const isLight = resolvedTheme === "light";
+
   return (
     <div className={styles.mobileControls}>
-      <ThemeSwitch
-        iconOnly
-        label={resolvedTheme === "light" ? t("theme.switchToDark") : t("theme.switchToLight")}
-        theme={resolvedTheme === "light" ? "light" : "dark"}
-        onThemeChange={setTheme}
+      <Button
+        aria-label={t(isLight ? "theme.switchToDark" : "theme.switchToLight")}
+        icon={isLight ? <Moon aria-hidden="true" /> : <Sun aria-hidden="true" />}
+        size="lg"
+        type="button"
+        onClick={() => setTheme(isLight ? "dark" : "light")}
       />
       {account}
     </div>

@@ -90,9 +90,20 @@
 }
 
 .railNav {
+  position: relative;
   display: flex;
   min-height: 0;
   flex-direction: column;
+  padding: var(--space-1);
+}
+
+.railNav > .railGlass {
+  position: absolute;
+  inset: 0;
+  border-radius: 1rem;
+  pointer-events: none;
+  --lg-glass: color-mix(in srgb, var(--surface-raised) 84%, transparent);
+  --lg-glass-dispersion: 0;
 }
 
 .railLinks {
@@ -111,15 +122,12 @@
   height: 2.5rem;
   place-items: center;
   border-radius: 0.75rem;
-  color: var(--text-secondary);
-  transition:
-    background var(--duration-fast) var(--ease-standard),
-    color var(--duration-fast) var(--ease-standard);
+  color: var(--foreground);
 }
 
 .railLink[aria-current="page"] {
-  background: var(--foreground);
-  color: var(--background);
+  background: var(--accent-subtle);
+  color: var(--accent-strong);
 }
 
 .tooltip {
@@ -138,10 +146,7 @@
   white-space: nowrap;
   opacity: 0;
   pointer-events: none;
-  transform: translate(-4px, -50%);
-  transition:
-    opacity var(--duration-fast) var(--ease-standard),
-    transform var(--duration-fast) var(--ease-standard);
+  transform: translateY(-50%);
 }
 
 .railFoot {
@@ -303,15 +308,17 @@
   }
 
   .railLink[aria-current="page"]:hover {
-    background: var(--foreground);
-    color: var(--background);
+    background: var(--accent-subtle);
+    color: var(--accent-strong);
   }
 
-  .railLink:hover .tooltip,
-  .railLink:focus-visible .tooltip {
+  .railLink:hover .tooltip {
     opacity: 1;
-    transform: translate(0, -50%);
   }
+}
+
+.railLink:focus-visible .tooltip {
+  opacity: 1;
 }
 
 @media (min-width: 900px) {

@@ -50,6 +50,13 @@
       "skillPath": "skills/clerk-webhooks/SKILL.md",
       "computedHash": "b50cef6155462607f633da76c99f761a80eeae52819c6ba0b4ce0293561f165f"
     },
+    "glisse": {
+      "source": "0kzh/glisse",
+      "commit": "91ea5e93786588b57c952ba28add1a4192caecc0",
+      "sourceType": "github",
+      "skillPath": "skills/glisse/SKILL.md",
+      "computedHash": "c30280b2c95e27226eaefa9409ec0ff44071758e5307cdaf1a3712bd8f68755f"
+    },
     "shadcn": {
       "source": "shadcn-ui/ui",
       "commit": "968d8cb9dc42ae5d52e8fd356cf84596ec832a26",

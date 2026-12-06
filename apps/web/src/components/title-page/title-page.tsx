@@ -1,3 +1,4 @@
+import { Button as GlassButton } from "glisse";
 import { Check, FolderPlus } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
@@ -79,6 +80,25 @@ const TitlePosters = ({ paths, title }: { paths: string[]; title: string }) => {
   );
 };
 
+const TitleBackdrop = ({ url }: { url: string }) => {
+  const [unreadableUrl, setUnreadableUrl] = useState<string | null>(null);
+  const canSample = url !== unreadableUrl;
+
+  return (
+    <div className={styles.canvas} data-title-canvas>
+      <img
+        alt=""
+        className={styles.backdrop}
+        crossOrigin={canSample ? "anonymous" : undefined}
+        data-glisse-backdrop={canSample ? "" : undefined}
+        key={canSample ? "sampled" : "display-only"}
+        src={url}
+        onError={canSample ? () => setUnreadableUrl(url) : undefined}
+      />
+    </div>
+  );
+};
+
 const TitleHero = ({
   backdropUrl,
   genres,
@@ -126,11 +146,7 @@ const TitleHero = ({
 
   return (
     <div className={backdropUrl === null ? styles.intro : styles.introWithBackdrop}>
-      {backdropUrl === null ? null : (
-        <div className={styles.canvas} data-title-canvas>
-          <img alt="" className={styles.backdrop} src={backdropUrl} />
-        </div>
-      )}
+      {backdropUrl === null ? null : <TitleBackdrop url={backdropUrl} />}
       <div className={paths.length > 0 ? styles.withPoster : styles.withoutPoster}>
         {paths.length > 0 ? (
           <div className={styles.artwork}>
@@ -157,45 +173,37 @@ const TitleHero = ({
         <div className={styles.recording}>
           <div className={styles.actions}>
             {watchingAction}
-            <Button
+            <GlassButton
               size="lg"
               type="button"
-              variant={watchingAction ? "secondary" : "primary"}
+              variant={watchingAction ? "glass" : "filled"}
               onClick={onLog}
             >
               {t("title.watched")}
-            </Button>
+            </GlassButton>
             {wantOffered ? (
-              <Button
+              <GlassButton
                 aria-haspopup={wantSaved ? "dialog" : undefined}
                 aria-pressed={wantSaved}
                 disabled={pendingStatus !== null}
+                icon={wantSaved ? <Check aria-hidden="true" /> : undefined}
                 loading={pendingStatus === "want" && !wantSaved}
                 size="lg"
                 type="button"
-                variant="secondary"
                 onClick={wantSaved ? onRemoveWant : onWant}
               >
-                {wantSaved ? (
-                  <>
-                    <Check aria-hidden="true" size={16} strokeWidth={1.75} />
-                    {t("title.inWantList")}
-                  </>
-                ) : (
-                  t("title.wantToWatch")
-                )}
-              </Button>
+                {t(wantSaved ? "title.inWantList" : "title.wantToWatch")}
+              </GlassButton>
             ) : null}
-            <Button
+            <GlassButton
+              aria-haspopup="dialog"
               aria-label={t("title.addToList")}
+              icon={<FolderPlus aria-hidden="true" />}
               size="lg"
               title={t("title.addToList")}
               type="button"
-              variant="secondary"
               onClick={onAddToList}
-            >
-              <FolderPlus aria-hidden="true" size={18} strokeWidth={1.75} />
-            </Button>
+            />
           </div>
           <span className="sr-only" role="status">
             {pendingStatus === null ? "" : t("title.savingStatus")}

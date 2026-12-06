@@ -1,7 +1,8 @@
 import type { TmdbMediaSummary, TmdbTitleSummary } from "@reelory/api/tmdb/schemas";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, Search, SearchX, Star } from "lucide-react";
-import { useState } from "react";
+import { Button as GlassButton, SearchField } from "glisse";
+import { ChevronRight, Search, SearchX, Star, X } from "lucide-react";
+import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
@@ -9,7 +10,6 @@ import { Alert } from "@/components/arc/alert/alert";
 import { Button } from "@/components/arc/button/button";
 import { Carousel } from "@/components/arc/carousel/carousel";
 import { EmptyState } from "@/components/arc/empty-state/empty-state";
-import { SearchField } from "@/components/arc/search-field/search-field";
 import { Skeleton } from "@/components/arc/skeleton/skeleton";
 import { StaggerItem } from "@/components/motion/stagger-item";
 import { useI18n } from "@/i18n/i18n";
@@ -398,7 +398,8 @@ const SearchResults = ({ query }: { query: string }) => {
 
 export const Discover = () => {
   const { t } = useI18n();
-  const { fieldProps, onSubmit, query } = useTmdbSearchInput();
+  const { fieldProps, onSubmit, query, reset } = useTmdbSearchInput();
+  const searchInput = useRef<HTMLInputElement>(null);
 
   return (
     <div className={styles.page}>
@@ -407,11 +408,27 @@ export const Discover = () => {
         <form className={styles.search} onSubmit={onSubmit}>
           <SearchField
             {...fieldProps}
+            ref={searchInput}
+            aria-label={t("discover.searchLabel")}
             autoComplete="off"
-            clearLabel={t("arc.search.clear")}
-            label={t("discover.searchLabel")}
+            clearable={false}
             maxLength={200}
             placeholder={t("discover.searchPlaceholder")}
+            size="lg"
+            trailing={
+              fieldProps.value === "" ? null : (
+                <GlassButton
+                  aria-label={t("arc.search.clear")}
+                  icon={<X aria-hidden="true" />}
+                  size="sm"
+                  type="button"
+                  onClick={() => {
+                    reset();
+                    searchInput.current?.focus();
+                  }}
+                />
+              )
+            }
           />
         </form>
       </header>

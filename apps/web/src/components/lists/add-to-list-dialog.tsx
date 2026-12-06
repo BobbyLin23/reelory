@@ -1,11 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Button, Modal } from "glisse";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
 import { Alert } from "@/components/arc/alert/alert";
 import { Badge } from "@/components/arc/badge/badge";
-import { Button } from "@/components/arc/button/button";
-import { Dialog, DialogContent } from "@/components/arc/dialog/dialog";
 import { Skeleton } from "@/components/arc/skeleton/skeleton";
 import { useI18n } from "@/i18n/i18n";
 import type { MediaType } from "@/utils/media";
@@ -65,7 +64,7 @@ export const AddToListDialog = ({
   if (listsQuery.isError) {
     body = (
       <Alert title={t("lists.loadError")} tone="danger">
-        <Button type="button" variant="secondary" onClick={() => listsQuery.refetch()}>
+        <Button type="button" onClick={() => listsQuery.refetch()}>
           {t("common.tryAgain")}
         </Button>
       </Alert>
@@ -86,7 +85,6 @@ export const AddToListDialog = ({
                 loading={pendingId === list.id}
                 size="sm"
                 type="button"
-                variant="secondary"
                 onClick={() => {
                   void changeMembership(list.id, !list.hasTitle);
                 }}
@@ -101,7 +99,8 @@ export const AddToListDialog = ({
   }
 
   return (
-    <Dialog
+    <Modal
+      aria-describedby="add-to-list-description"
       open={open}
       onOpenChange={(next) => {
         if (!next) {
@@ -110,12 +109,15 @@ export const AddToListDialog = ({
         onOpenChange(next);
       }}
     >
-      <DialogContent
-        closeLabel={t("arc.dialog.close")}
-        description={t("addToList.description")}
-        title={t("addToList.title")}
-      >
+      <Modal.Header>
+        <Modal.Title>{t("addToList.title")}</Modal.Title>
+        <Modal.Close aria-label={t("arc.dialog.close")} />
+      </Modal.Header>
+      <Modal.Body>
         <div className={styles.dialogBody}>
+          <p className={styles.note} id="add-to-list-description">
+            {t("addToList.description")}
+          </p>
           {body}
           {error === null ? null : (
             <p className={styles.formError} role="alert">
@@ -132,7 +134,7 @@ export const AddToListDialog = ({
             />
           </div>
         </div>
-      </DialogContent>
-    </Dialog>
+      </Modal.Body>
+    </Modal>
   );
 };
