@@ -11,6 +11,7 @@ import { Carousel } from "@/components/arc/carousel/carousel";
 import { EmptyState } from "@/components/arc/empty-state/empty-state";
 import { SearchField } from "@/components/arc/search-field/search-field";
 import { Skeleton } from "@/components/arc/skeleton/skeleton";
+import { StaggerItem } from "@/components/motion/stagger-item";
 import { useI18n } from "@/i18n/i18n";
 import type { Locale } from "@/i18n/locale";
 import { translate } from "@/i18n/messages";
@@ -91,20 +92,24 @@ const PosterCard = ({ result }: { result: TmdbMediaSummary }) => {
 
 const PosterGrid = ({ results }: { results: TmdbMediaSummary[] }) => (
   <ul className={styles.grid}>
-    {results.map((result) => (
-      <li key={`${result.mediaType}:${result.id}`}>
+    {results.map((result, index) => (
+      <StaggerItem index={index} key={`${result.mediaType}:${result.id}`}>
         <PosterCard result={result} />
-      </li>
+      </StaggerItem>
     ))}
   </ul>
 );
 
 const PosterRow = ({ results }: { results: TmdbMediaSummary[] }) => (
   <ul className={styles.row}>
-    {results.map((result) => (
-      <li className={styles.rowItem} key={`${result.mediaType}:${result.id}`}>
+    {results.map((result, index) => (
+      <StaggerItem
+        className={styles.rowItem}
+        index={index}
+        key={`${result.mediaType}:${result.id}`}
+      >
         <PosterCard result={result} />
-      </li>
+      </StaggerItem>
     ))}
   </ul>
 );

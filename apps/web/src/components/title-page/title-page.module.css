@@ -31,6 +31,22 @@
   height: 100%;
   object-fit: cover;
   object-position: 50% 30%;
+  animation: backdrop-in var(--duration-considered) var(--ease-enter) backwards;
+}
+
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+    transform: scale(1.05);
+  }
+}
+
+@keyframes hero-in {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+    transform: translateY(16px);
+  }
 }
 
 .canvas::after {
@@ -79,6 +95,7 @@
   grid-area: art;
   min-width: 0;
   max-width: 12rem;
+  animation: hero-in var(--duration-considered) var(--ease-enter) 40ms backwards;
 }
 
 .poster {
@@ -115,6 +132,7 @@
   display: grid;
   gap: var(--space-3);
   min-width: 0;
+  animation: hero-in var(--duration-considered) var(--ease-enter) 70ms backwards;
 }
 
 .title {
@@ -158,6 +176,7 @@
 .recording {
   display: grid;
   gap: var(--space-3);
+  animation: hero-in var(--duration-considered) var(--ease-enter) 100ms backwards;
 }
 
 .section,
@@ -166,6 +185,10 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   min-width: 0;
+}
+
+.synopsis {
+  animation: hero-in var(--duration-considered) var(--ease-enter) 130ms backwards;
 }
 
 .heading {
@@ -324,6 +347,15 @@
   padding: var(--space-4);
   border: 1px solid var(--border);
   border-radius: var(--radius-surface);
+  animation: log-in var(--duration-standard) var(--ease-enter) backwards;
+}
+
+@keyframes log-in {
+  from {
+    opacity: 0;
+    filter: blur(2px);
+    transform: translateY(10px);
+  }
 }
 
 .logHeader {
@@ -446,6 +478,17 @@
 @media (min-width: 480px) {
   .pair {
     grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop,
+  .artwork,
+  .header,
+  .recording,
+  .synopsis,
+  .log {
+    animation: none;
   }
 }
 

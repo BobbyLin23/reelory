@@ -10,6 +10,7 @@ import { Button } from "@/components/arc/button/button";
 import { Dialog, DialogContent } from "@/components/arc/dialog/dialog";
 import { EmptyState } from "@/components/arc/empty-state/empty-state";
 import { Skeleton } from "@/components/arc/skeleton/skeleton";
+import { StaggerItem } from "@/components/motion/stagger-item";
 import { PageIntro } from "@/components/page-intro";
 import { useI18n } from "@/i18n/i18n";
 import type { Locale } from "@/i18n/locale";
@@ -60,16 +61,18 @@ const Collage = ({
 };
 
 const ListCard = ({
+  index,
   list,
   titles,
 }: {
+  index: number;
   list: ListSummary;
   titles: Map<string, ListTitle | null>;
 }) => {
   const { locale } = useI18n();
 
   return (
-    <li>
+    <StaggerItem index={index}>
       <Link className={styles.listCard} to={`/lists/${list.id}`}>
         <Collage preview={list.preview} titles={titles} />
         <span className={styles.listCardCopy}>
@@ -77,7 +80,7 @@ const ListCard = ({
           <span className={styles.meta}>{countLabel(list.itemCount, locale)}</span>
         </span>
       </Link>
-    </li>
+    </StaggerItem>
   );
 };
 
@@ -119,8 +122,8 @@ export const Lists = () => {
   } else {
     body = (
       <ul className={styles.listGrid}>
-        {lists.map((list) => (
-          <ListCard key={list.id} list={list} titles={titles} />
+        {lists.map((list, index) => (
+          <ListCard index={index} key={list.id} list={list} titles={titles} />
         ))}
       </ul>
     );

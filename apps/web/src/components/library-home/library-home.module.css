@@ -126,7 +126,8 @@
 @keyframes shelf-title-in {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    filter: blur(2px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;

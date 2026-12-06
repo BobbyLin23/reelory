@@ -80,7 +80,9 @@ const StatsHeader = ({
           <ChevronLeft aria-hidden="true" size={16} strokeWidth={1.75} />
         </Button>
         <p aria-live="polite" className={styles.month}>
-          {monthLabel(month, locale)}
+          <span className={styles.monthText} key={month}>
+            {monthLabel(month, locale)}
+          </span>
         </p>
         <Button
           aria-label={t("stats.showMonth", { month: monthLabel(next, locale) })}

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ListVideo, SearchX, Trash2 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type {
+  CSSProperties,
   KeyboardEvent as ReactKeyboardEvent,
   MouseEvent as ReactMouseEvent,
   PointerEvent as ReactPointerEvent,
@@ -452,11 +453,14 @@ const TitleGrid = ({
               data-target={target ? "true" : undefined}
               key={titleRef.id}
               style={
-                drag !== null && dragging
-                  ? {
-                      transform: `translate3d(${drag.x - drag.startX}px, ${drag.y - drag.startY}px, 0)`,
-                    }
-                  : undefined
+                {
+                  "--stagger-index": Math.min(index, 8),
+                  ...(drag !== null && dragging
+                    ? {
+                        transform: `translate3d(${drag.x - drag.startX}px, ${drag.y - drag.startY}px, 0)`,
+                      }
+                    : {}),
+                } as CSSProperties
               }
             >
               <TitleCard
@@ -630,7 +634,13 @@ const TitleSearch = ({
     content = waiting ? (
       <Skeleton label={t("discover.searching")} lines={5} />
     ) : (
-      <SearchResults addingKey={addingKey} inList={inList} query={settledQuery} onAdd={onAdd} />
+      <SearchResults
+        addingKey={addingKey}
+        inList={inList}
+        key={settledQuery}
+        query={settledQuery}
+        onAdd={onAdd}
+      />
     );
   }
 

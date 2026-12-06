@@ -102,6 +102,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform var(--duration-spring) var(--ease-spring);
 }
 
 .collageEmpty {
@@ -126,6 +127,15 @@
   color: var(--text-secondary);
   font-size: var(--text-sm);
   text-decoration: none;
+  animation: detail-header-in var(--duration-standard) var(--ease-enter) backwards;
+}
+
+@keyframes detail-header-in {
+  from {
+    opacity: 0;
+    filter: blur(2px);
+    transform: translateY(10px);
+  }
 }
 
 .detailHeader {
@@ -134,6 +144,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-4);
+  animation: detail-header-in var(--duration-standard) var(--ease-enter) 40ms backwards;
 }
 
 .detailHeading {
@@ -165,6 +176,16 @@
   gap: var(--space-2);
   color: inherit;
   text-decoration: none;
+  animation: title-card-in var(--duration-standard) var(--ease-enter) backwards;
+  animation-delay: calc(var(--stagger-index, 0) * 35ms);
+}
+
+@keyframes title-card-in {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translateY(12px);
+  }
 }
 
 .poster {
@@ -181,6 +202,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform var(--duration-spring) var(--ease-spring);
 }
 
 .titleCopy {
@@ -246,6 +268,15 @@
   display: grid;
   gap: var(--space-2);
   min-width: 0;
+  animation: results-in var(--duration-fast) var(--ease-enter) backwards;
+}
+
+@keyframes results-in {
+  from {
+    opacity: 0;
+    filter: blur(2px);
+    transform: translateY(8px);
+  }
 }
 
 .results {
@@ -347,10 +378,18 @@
     pointer-events: auto;
   }
 
+  .listCard:hover .collageTile img {
+    transform: scale(1.04);
+  }
+
   .listCard:hover .listCardName,
   .titleLink:hover .cardTitle {
     text-decoration: underline;
     text-underline-offset: 0.2em;
+  }
+
+  .titleLink:hover .poster img {
+    transform: scale(1.035);
   }
 
   .backLink:hover {
@@ -358,8 +397,28 @@
   }
 }
 
+.listCard:active .collageTile img {
+  transform: scale(0.99);
+  transition-duration: var(--duration-instant);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .removeButton {
+  .removeButton,
+  .collageTile img,
+  .poster img {
     transition: none;
+  }
+
+  .backLink,
+  .detailHeader,
+  .titleLink,
+  .searchResults {
+    animation: none;
+  }
+
+  .listCard:hover .collageTile img,
+  .listCard:active .collageTile img,
+  .titleLink:hover .poster img {
+    transform: none;
   }
 }

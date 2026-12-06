@@ -31,6 +31,19 @@
   text-align: center;
 }
 
+.monthText {
+  display: inline-block;
+  animation: month-in var(--duration-fast) var(--ease-enter) backwards;
+}
+
+@keyframes month-in {
+  from {
+    opacity: 0;
+    filter: blur(1px);
+    transform: translateY(5px);
+  }
+}
+
 .metrics {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
@@ -93,4 +106,10 @@
 
 .browse:hover {
   text-decoration: underline;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .monthText {
+    animation: none;
+  }
 }
