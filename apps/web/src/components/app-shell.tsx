@@ -98,7 +98,7 @@ function TabBar() {
   );
 }
 
-function AccountControls() {
+function AccountControls({ showThemeSwitch = false }: { showThemeSwitch?: boolean }) {
   const hydrated = useHydrated();
   const { isLoaded, user } = useUser();
   const { openSignIn, signOut } = useClerk();
@@ -110,61 +110,58 @@ function AccountControls() {
     return <span aria-hidden="true" className={styles.accountPlaceholder} />;
   }
 
-  const switchLabel =
-    resolvedTheme === "light" ? t("theme.switchToDark") : t("theme.switchToLight");
+  const themePreference = theme === "light" || theme === "dark" ? theme : "system";
+  const account = user ? (
+    <UserMenu
+      align="start"
+      labels={{
+        account: t("nav.accountMenuLabel"),
+        dark: t("menu.dark"),
+        light: t("menu.light"),
+        signOut: t("menu.signOut"),
+        signingOut: t("menu.signingOut"),
+        system: t("menu.system"),
+        theme: t("menu.theme"),
+      }}
+      user={{
+        avatarSrc: user.imageUrl,
+        email: user.primaryEmailAddress?.emailAddress ?? "",
+        name:
+          user.fullName ||
+          user.username ||
+          user.primaryEmailAddress?.emailAddress ||
+          t("nav.account"),
+      }}
+      theme={themePreference}
+      onThemeChange={setTheme}
+      items={[
+        {
+          icon: <Settings aria-hidden="true" size={16} strokeWidth={1.75} />,
+          label: t("menu.settings"),
+          onSelect: () => navigate("/settings"),
+        },
+      ]}
+      onSignOut={() => signOut({ redirectUrl: "/" })}
+    />
+  ) : (
+    <Button size="sm" variant="secondary" onClick={() => openSignIn()}>
+      {t("nav.signIn")}
+    </Button>
+  );
 
-  if (!user) {
-    return (
-      <div className={styles.controls}>
-        <ThemeSwitch
-          iconOnly
-          label={switchLabel}
-          theme={resolvedTheme === "light" ? "light" : "dark"}
-          onThemeChange={setTheme}
-        />
-        <Button size="sm" variant="secondary" onClick={() => openSignIn()}>
-          {t("nav.signIn")}
-        </Button>
-      </div>
-    );
+  if (!showThemeSwitch) {
+    return account;
   }
 
-  const name =
-    user.fullName || user.username || user.primaryEmailAddress?.emailAddress || t("nav.account");
-  const email = user.primaryEmailAddress?.emailAddress ?? "";
-  const themePreference = theme === "light" || theme === "dark" ? theme : "system";
-
   return (
-    <div className={styles.controls}>
+    <div className={styles.mobileControls}>
       <ThemeSwitch
         iconOnly
-        label={switchLabel}
+        label={resolvedTheme === "light" ? t("theme.switchToDark") : t("theme.switchToLight")}
         theme={resolvedTheme === "light" ? "light" : "dark"}
         onThemeChange={setTheme}
       />
-      <UserMenu
-        align="start"
-        labels={{
-          account: t("nav.accountMenuLabel"),
-          dark: t("menu.dark"),
-          light: t("menu.light"),
-          signOut: t("menu.signOut"),
-          signingOut: t("menu.signingOut"),
-          system: t("menu.system"),
-          theme: t("menu.theme"),
-        }}
-        user={{ avatarSrc: user.imageUrl, email, name }}
-        theme={themePreference}
-        onThemeChange={setTheme}
-        items={[
-          {
-            icon: <Settings aria-hidden="true" size={16} strokeWidth={1.75} />,
-            label: t("menu.settings"),
-            onSelect: () => navigate("/settings"),
-          },
-        ]}
-        onSignOut={() => signOut({ redirectUrl: "/" })}
-      />
+      {account}
     </div>
   );
 }
@@ -182,7 +179,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Link aria-label={t("nav.brandHome")} className={styles.mobileBrand} to="/">
           <BrandLockup />
         </Link>
-        <AccountControls />
+        <AccountControls showThemeSwitch />
       </header>
       <div className={styles.frame}>
         <div className={styles.rail}>

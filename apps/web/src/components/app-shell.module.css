@@ -145,20 +145,11 @@
 }
 
 .railFoot {
-  display: flex;
   margin-top: auto;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-2);
   padding-top: var(--space-2);
 }
 
-.railFoot > div {
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.controls {
+.mobileControls {
   display: flex;
   align-items: center;
   gap: var(--space-2);
