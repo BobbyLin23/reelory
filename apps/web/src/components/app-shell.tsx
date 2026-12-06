@@ -1,7 +1,7 @@
 import "glisse/styles.css";
 import { useClerk, useUser } from "@clerk/react-router";
 import { Button, Glass } from "glisse";
-import { ChartNoAxesColumn, Compass, House, ListVideo, Moon, Settings, Sun } from "lucide-react";
+import { ChartNoAxesColumn, Compass, House, ListVideo, Settings } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router";
@@ -97,11 +97,11 @@ function TabBar() {
   );
 }
 
-function AccountControls({ showThemeSwitch = false }: { showThemeSwitch?: boolean }) {
+function AccountControls({ signInSize = "sm" }: { signInSize?: "sm" | "md" }) {
   const hydrated = useHydrated();
   const { isLoaded, user } = useUser();
   const { openSignIn, signOut } = useClerk();
-  const { theme, resolvedTheme, setTheme } = useTheme();
+  const { theme, setTheme } = useTheme();
   const { t } = useI18n();
   const navigate = useNavigate();
 
@@ -109,8 +109,17 @@ function AccountControls({ showThemeSwitch = false }: { showThemeSwitch?: boolea
     return <span aria-hidden="true" className={styles.accountPlaceholder} />;
   }
 
+  if (!user) {
+    return (
+      <Button size={signInSize} type="button" onClick={() => openSignIn()}>
+        {t("nav.signIn")}
+      </Button>
+    );
+  }
+
   const themePreference = theme === "light" || theme === "dark" ? theme : "system";
-  const account = user ? (
+
+  return (
     <UserMenu
       align="start"
       labels={{
@@ -142,29 +151,6 @@ function AccountControls({ showThemeSwitch = false }: { showThemeSwitch?: boolea
       ]}
       onSignOut={() => signOut({ redirectUrl: "/" })}
     />
-  ) : (
-    <Button size={showThemeSwitch ? "md" : "sm"} type="button" onClick={() => openSignIn()}>
-      {t("nav.signIn")}
-    </Button>
-  );
-
-  if (!showThemeSwitch) {
-    return account;
-  }
-
-  const isLight = resolvedTheme === "light";
-
-  return (
-    <div className={styles.mobileControls}>
-      <Button
-        aria-label={t(isLight ? "theme.switchToDark" : "theme.switchToLight")}
-        icon={isLight ? <Moon aria-hidden="true" /> : <Sun aria-hidden="true" />}
-        size="lg"
-        type="button"
-        onClick={() => setTheme(isLight ? "dark" : "light")}
-      />
-      {account}
-    </div>
   );
 }
 
@@ -181,7 +167,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Link aria-label={t("nav.brandHome")} className={styles.mobileBrand} to="/">
           <BrandLockup />
         </Link>
-        <AccountControls showThemeSwitch />
+        <AccountControls signInSize="md" />
       </header>
       <div className={styles.frame}>
         <div className={styles.rail}>

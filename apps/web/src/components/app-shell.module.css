@@ -154,12 +154,6 @@
   padding-top: var(--space-2);
 }
 
-.mobileControls {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
 .accountPlaceholder {
   width: 2.5rem;
   height: 2.5rem;
