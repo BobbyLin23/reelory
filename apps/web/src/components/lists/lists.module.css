@@ -45,6 +45,18 @@
   letter-spacing: var(--tracking-display);
 }
 
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+/* Desktops reveal removal on hover; phones get this quiet control instead, so no trash chip sits on every poster. */
+.editButton {
+  display: none;
+}
+
 .resultsHeading {
   margin: 0;
   font-size: var(--text-base);
@@ -264,7 +276,7 @@
   white-space: nowrap;
 }
 
-/* Removal is a quiet translucent grey corner control: flush to the poster's top and right, shaped to its rounded corner. */
+/* Removal is a quiet translucent grey corner control: flush to the poster's top and right. */
 .titleCard .removeButton {
   --remove-tint: color-mix(in oklab, var(--foreground) 14%, var(--background));
   --remove-surface: color-mix(in oklab, var(--remove-tint) 55%, transparent);
@@ -272,7 +284,7 @@
   position: absolute;
   top: 0;
   right: 0;
-  border-radius: 0 var(--radius-control) 0 var(--radius-control);
+  border-radius: 0;
   background: var(--remove-surface);
   color: var(--foreground);
 }
@@ -445,6 +457,26 @@
 
   .backLink:hover {
     color: var(--foreground);
+  }
+}
+
+@media (hover: none) {
+  .editButton {
+    display: inline-flex;
+  }
+
+  .titleCard .removeButton {
+    visibility: hidden;
+    opacity: 0;
+    transition:
+      opacity var(--duration-fast) var(--ease-standard),
+      visibility 0s linear var(--duration-fast);
+  }
+
+  .titleGrid[data-editing="true"] .removeButton {
+    visibility: visible;
+    opacity: 1;
+    transition: opacity var(--duration-fast) var(--ease-standard);
   }
 }
 

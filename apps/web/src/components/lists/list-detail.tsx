@@ -208,6 +208,7 @@ const moveId = (ids: string[], from: number, to: number): string[] | null => {
 };
 
 const TitleGrid = ({
+  editing,
   items,
   listName,
   onRemove,
@@ -215,6 +216,7 @@ const TitleGrid = ({
   removingKey,
   titles,
 }: {
+  editing: boolean;
   items: ListItemRef[];
   listName: string;
   onRemove: (ref: TitleRef) => void;
@@ -451,6 +453,7 @@ const TitleGrid = ({
       </output>
       <ul
         className={styles.titleGrid}
+        data-editing={editing ? "true" : undefined}
         data-reordering={drag === null ? undefined : "true"}
         ref={grid}
       >
@@ -505,6 +508,7 @@ export const ListDetail = ({ listId }: { listId: string }) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [actionError, setActionError] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const listQuery = useQuery(orpc.lists.get.queryOptions({ input: { id: listId } }));
@@ -579,6 +583,10 @@ export const ListDetail = ({ listId }: { listId: string }) => {
     setActionError(null);
     try {
       await removeItem.mutateAsync({ listId, ...titleRef });
+      // An emptied list has no cards left to edit, so adding a title later starts view-only.
+      if (items.length === 1) {
+        setEditing(false);
+      }
       await refresh();
     } catch {
       setActionError(t("lists.removeError"));
@@ -688,9 +696,22 @@ export const ListDetail = ({ listId }: { listId: string }) => {
         </div>
       </header>
       <section aria-labelledby="list-titles-heading" className={styles.section}>
-        <h2 className={styles.sectionHeading} id="list-titles-heading">
-          {t("lists.titles")}
-        </h2>
+        <div className={styles.sectionHeader}>
+          <h2 className={styles.sectionHeading} id="list-titles-heading">
+            {t("lists.titles")}
+          </h2>
+          {items.length === 0 ? null : (
+            <Button
+              className={styles.editButton}
+              size="sm"
+              type="button"
+              variant="secondary"
+              onClick={() => setEditing((current) => !current)}
+            >
+              {editing ? t("common.done") : t("lists.edit")}
+            </Button>
+          )}
+        </div>
         {items.length > 1 ? <p className={styles.note}>{t("lists.reorderNote")}</p> : null}
         {items.length === 0 ? (
           <EmptyState
@@ -700,6 +721,7 @@ export const ListDetail = ({ listId }: { listId: string }) => {
           />
         ) : (
           <TitleGrid
+            editing={editing}
             items={items}
             listName={list.name}
             removingKey={removingKey}
