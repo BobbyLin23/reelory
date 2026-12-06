@@ -159,7 +159,7 @@ const en = {
   "lists.detailLoading": "Loading this list",
   "lists.emptyDescription":
     "Choose New list to group films and series for a marathon, a genre, or a mood.",
-  "lists.emptyListDescription": "Search below, or open a title and add it to this list.",
+  "lists.emptyListDescription": "Choose Add titles, or open a title and add it to this list.",
   "lists.emptyListTitle": "This list is empty",
   "lists.emptyTitle": "No lists yet",
   "lists.inList": "In this list",
@@ -553,7 +553,7 @@ const zh: Record<MessageKey, Message> = {
   "lists.detailLoadError": "无法加载此片单",
   "lists.detailLoading": "正在加载此片单",
   "lists.emptyDescription": "选择“新建片单”，按主题、类型或心情整理电影和剧集。",
-  "lists.emptyListDescription": "在下方搜索，或打开作品后将其加入此片单。",
+  "lists.emptyListDescription": "选择“添加作品”，或打开作品后将其加入此片单。",
   "lists.emptyListTitle": "此片单为空",
   "lists.emptyTitle": "还没有片单",
   "lists.inList": "已在片单中",

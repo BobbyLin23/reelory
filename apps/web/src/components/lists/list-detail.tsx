@@ -1,7 +1,6 @@
-import type { TmdbMediaSummary } from "@reelory/api/tmdb/schemas";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Glass } from "glisse";
-import { ArrowLeft, Check, ListVideo, SearchX, Trash2 } from "lucide-react";
+import { Button as GlassButton, Glass } from "glisse";
+import { ArrowLeft, Check, ListVideo, Search, Trash2 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type {
   CSSProperties,
@@ -12,22 +11,20 @@ import type {
 import { Link, useNavigate } from "react-router";
 
 import { Alert } from "@/components/arc/alert/alert";
-import { Badge } from "@/components/arc/badge/badge";
 import { Button } from "@/components/arc/button/button";
 import { ConfirmMorph } from "@/components/arc/confirm-morph/confirm-morph";
 import { EmptyState } from "@/components/arc/empty-state/empty-state";
 import { InlineEdit } from "@/components/arc/inline-edit/inline-edit";
-import { SearchField } from "@/components/arc/search-field/search-field";
 import { Skeleton } from "@/components/arc/skeleton/skeleton";
 import { errorCode } from "@/components/title-page/use-title-page";
 import { useI18n } from "@/i18n/i18n";
 import type { Locale } from "@/i18n/locale";
 import { translate } from "@/i18n/messages";
 import type { MediaType } from "@/utils/media";
-import { originalTitleOf, titleWithOriginal, tmdbImageUrl, yearFromDate } from "@/utils/media";
+import { titleWithOriginal, tmdbImageUrl } from "@/utils/media";
 import { orpc } from "@/utils/orpc";
-import { useTmdbSearchInput } from "@/utils/use-tmdb-search-input";
 
+import { ListSearchDialog } from "./list-search-dialog";
 import { countLabel } from "./lists";
 import type { ListTitle } from "./use-list-titles";
 import { listTitleKey, useListTitles } from "./use-list-titles";
@@ -46,10 +43,6 @@ interface ListItemRef extends TitleRef {
   id: string;
   watched: boolean;
 }
-
-type TitleSummary = Extract<TmdbMediaSummary, { mediaType: "movie" | "tv" }>;
-
-const isTitle = (result: TmdbMediaSummary): result is TitleSummary => result.mediaType !== "person";
 
 const titleName = (title: ListTitle | null | undefined, locale: Locale) => {
   if (title === undefined) {
@@ -507,159 +500,13 @@ const TitleGrid = ({
   );
 };
 
-const SearchResults = ({
-  addingKey,
-  inList,
-  onAdd,
-  query,
-}: {
-  addingKey: string | null;
-  inList: Set<string>;
-  onAdd: (ref: TitleRef) => void;
-  query: string;
-}) => {
-  const { locale, t } = useI18n();
-  const search = useQuery(orpc.tmdb.search.queryOptions({ input: { query } }));
-  const results = (search.data?.results ?? []).filter(isTitle);
-  const total = search.data?.totalResults ?? 0;
-  const count =
-    (search.data?.totalPages ?? 0) > 1
-      ? t("discover.showing", { shown: results.length, total })
-      : t("count.matches", { count: total });
-
-  if (search.isError) {
-    return (
-      <Alert title={t("discover.searchErrorTitle")} tone="danger">
-        <p>{t("discover.searchErrorHelp")}</p>
-        <Button type="button" variant="secondary" onClick={() => search.refetch()}>
-          {t("common.tryAgain")}
-        </Button>
-      </Alert>
-    );
-  }
-
-  if (search.isPending) {
-    return <Skeleton label={t("discover.loadingSearch")} lines={5} />;
-  }
-
-  if (results.length === 0) {
-    return (
-      <EmptyState
-        description={t("discover.noResultsDescription")}
-        icon={<SearchX aria-hidden="true" size={20} />}
-        title={t("discover.noResultsTitle")}
-      />
-    );
-  }
-
-  return (
-    <section aria-labelledby="list-search-heading" className={styles.searchResults}>
-      <h3 className={styles.resultsHeading} id="list-search-heading">
-        {t("discover.resultsFor", { query })}
-      </h3>
-      <p className={styles.note}>{count}</p>
-      <ul className={styles.results}>
-        {results.map((result) => {
-          const titleRef: TitleRef = {
-            mediaType: result.mediaType,
-            tmdbId: result.id,
-          };
-          const key = listTitleKey(titleRef);
-          const name = result.mediaType === "movie" ? result.title : result.name;
-          const original = originalTitleOf(
-            name,
-            result.mediaType === "movie" ? result.originalTitle : result.originalName,
-          );
-          const year = yearFromDate(
-            result.mediaType === "movie" ? result.releaseDate : result.firstAirDate,
-          );
-          const poster = tmdbImageUrl(result.posterPath, "w185");
-          return (
-            <li className={styles.resultRow} key={key}>
-              <span aria-hidden="true" className={styles.resultPoster}>
-                {poster === null ? null : <img alt="" src={poster} />}
-              </span>
-              <span className={styles.resultCopy}>
-                <span className={styles.cardTitle}>{name}</span>
-                {original === null ? null : (
-                  <span className={styles.originalTitle}>
-                    <span className="sr-only">{t("media.originalTitle")}: </span>
-                    {original}
-                  </span>
-                )}
-                <span className={styles.meta}>
-                  {year ?? t("common.noYear")} · {kindLabel(titleRef.mediaType, locale)}
-                </span>
-              </span>
-              {inList.has(key) ? (
-                <Badge pill size="sm">
-                  {t("lists.inList")}
-                </Badge>
-              ) : (
-                <Button
-                  loading={addingKey === key}
-                  size="sm"
-                  type="button"
-                  variant="secondary"
-                  onClick={() => onAdd(titleRef)}
-                >
-                  {t("common.add")}
-                </Button>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
-};
-
-const TitleSearch = ({
-  addingKey,
-  inList,
-  onAdd,
-}: {
-  addingKey: string | null;
-  inList: Set<string>;
-  onAdd: (ref: TitleRef) => void;
-}) => {
-  const { t } = useI18n();
-  const { fieldProps, onSubmit, query } = useTmdbSearchInput();
-
-  return (
-    <section aria-labelledby="add-titles-heading" className={styles.section}>
-      <h2 className={styles.sectionHeading} id="add-titles-heading">
-        {t("lists.addTitles")}
-      </h2>
-      <p className={styles.note}>{t("lists.addTitlesDescription")}</p>
-      <form onSubmit={onSubmit}>
-        <SearchField
-          {...fieldProps}
-          autoComplete="off"
-          clearLabel={t("arc.search.clear")}
-          label={t("lists.searchLabel")}
-          maxLength={200}
-          placeholder={t("lists.searchPlaceholder")}
-        />
-      </form>
-      {query === "" ? null : (
-        <SearchResults
-          addingKey={addingKey}
-          inList={inList}
-          key={query}
-          query={query}
-          onAdd={onAdd}
-        />
-      )}
-    </section>
-  );
-};
-
 export const ListDetail = ({ listId }: { listId: string }) => {
   const { locale, t } = useI18n();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [actionError, setActionError] = useState<string | null>(null);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
   const listQuery = useQuery(orpc.lists.get.queryOptions({ input: { id: listId } }));
   const items: ListItemRef[] = listQuery.data?.items ?? [];
   const titles = useListTitles(items);
@@ -719,12 +566,12 @@ export const ListDetail = ({ listId }: { listId: string }) => {
   };
 
   const addTitle = async (titleRef: TitleRef) => {
-    setActionError(null);
+    setSearchError(null);
     try {
       await addItem.mutateAsync({ listId, ...titleRef });
       await refresh();
     } catch {
-      setActionError(t("lists.addError"));
+      setSearchError(t("lists.addError"));
     }
   };
 
@@ -817,18 +664,28 @@ export const ListDetail = ({ listId }: { listId: string }) => {
           />
           <p className={styles.meta}>{countLabel(items.length, locale)}</p>
         </div>
-        <ConfirmMorph
-          cancelLabel={t("common.cancel")}
-          confirmLabel={t("common.delete")}
-          doneLabel={t("common.deleted")}
-          errorLabel={t("common.errorLabel")}
-          icon={<Trash2 aria-hidden="true" size={16} strokeWidth={1.75} />}
-          label={t("lists.deleteLabel")}
-          pendingLabel={t("common.deleting")}
-          prompt={t("lists.deletePrompt", { name: list.name })}
-          retryLabel={t("common.tryAgain")}
-          onConfirm={confirmDelete}
-        />
+        <div className={styles.detailActions}>
+          <GlassButton
+            aria-haspopup="dialog"
+            icon={<Search aria-hidden="true" />}
+            type="button"
+            onClick={() => setSearchOpen(true)}
+          >
+            {t("lists.addTitles")}
+          </GlassButton>
+          <ConfirmMorph
+            cancelLabel={t("common.cancel")}
+            confirmLabel={t("common.delete")}
+            doneLabel={t("common.deleted")}
+            errorLabel={t("common.errorLabel")}
+            icon={<Trash2 aria-hidden="true" size={16} strokeWidth={1.75} />}
+            label={t("lists.deleteLabel")}
+            pendingLabel={t("common.deleting")}
+            prompt={t("lists.deletePrompt", { name: list.name })}
+            retryLabel={t("common.tryAgain")}
+            onConfirm={confirmDelete}
+          />
+        </div>
       </header>
       <section aria-labelledby="list-titles-heading" className={styles.section}>
         <h2 className={styles.sectionHeading} id="list-titles-heading">
@@ -859,11 +716,19 @@ export const ListDetail = ({ listId }: { listId: string }) => {
           {actionError}
         </p>
       )}
-      <TitleSearch
+      <ListSearchDialog
         addingKey={addingKey}
+        error={searchError}
         inList={inList}
+        open={searchOpen}
         onAdd={(titleRef) => {
           void addTitle(titleRef);
+        }}
+        onOpenChange={(open) => {
+          setSearchOpen(open);
+          if (!open) {
+            setSearchError(null);
+          }
         }}
       />
     </div>
