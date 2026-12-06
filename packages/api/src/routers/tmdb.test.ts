@@ -6,6 +6,7 @@ import { RPCHandler } from "@orpc/server/fetch";
 
 import type { Context } from "../context";
 import { createTmdbClient } from "../tmdb/client";
+import type { TmdbCache } from "../tmdb/client";
 import { appRouter } from "./index";
 import type { AppRouterClient } from "./index";
 
@@ -13,16 +14,19 @@ const cn = { language: "zh-CN", region: "CN" };
 const us = { language: "en-US", region: "US" };
 const id = 11;
 
-const setup = (reply: (url: URL) => object) => {
+const setup = (reply: (url: URL) => object, cacheOverride?: TmdbCache) => {
   const stored = new Map<string, string>();
   const ttls = new Map<string, number>();
   const requests: URL[] = [];
   const apiKey = "test-tmdb-credential";
   const tmdb = createTmdbClient({
     apiKey,
-    cache: {
+    cache: cacheOverride ?? {
       get: (key) => Promise.resolve(stored.get(key) ?? null),
       put: (key, value, { expirationTtl }) => {
+        if (new TextEncoder().encode(key).length > 512) {
+          return Promise.reject(new Error("KV key too long"));
+        }
         stored.set(key, value);
         ttls.set(key, expirationTtl);
         return Promise.resolve();
@@ -32,7 +36,8 @@ const setup = (reply: (url: URL) => object) => {
       (input: Parameters<typeof fetch>[0]) => {
         const url = new URL(input.toString());
         requests.push(url);
-        return Promise.resolve(Response.json(reply(url)));
+        const response = reply(url);
+        return Promise.resolve(response instanceof Response ? response : Response.json(response));
       },
       { preconnect: fetch.preconnect },
     ),
@@ -132,8 +137,12 @@ test("selects the requested provider region on both cache misses and hits", asyn
   };
   await checkRegion(rpc.movie.watchProviders);
   await checkRegion(rpc.tv.watchProviders);
-  expect(requests).toHaveLength(4);
-  expect([...ttls.values()]).toEqual([21_600, 21_600, 21_600, 21_600]);
+  expect(requests.map((url) => url.pathname)).toEqual([
+    `/3/movie/${id}/watch/providers`,
+    `/3/tv/${id}/watch/providers`,
+  ]);
+  expect(requests.every((url) => !url.searchParams.has("language"))).toBe(true);
+  expect([...ttls.values()]).toEqual([21_600, 21_600]);
 });
 
 test("serves paged Discover feeds and localized genre lists through RPC", async () => {
@@ -259,4 +268,56 @@ test("returns bounded film and series highlights for an actor from one cached mu
   expect(requests[0]?.searchParams.get("language")).toBe("zh-CN");
   expect(requests[0]?.searchParams.get("include_adult")).toBe("false");
   expect([...ttls.values()]).toEqual([3600]);
+});
+
+test("reuses long Unicode searches without mixing pages, languages or query text", async () => {
+  const { requests, rpc } = setup((url) => ({
+    page: Number(url.searchParams.get("page")),
+    results: [
+      {
+        id,
+        media_type: "movie",
+        title: `${url.searchParams.get("language")}:${url.searchParams.get("query")}`,
+      },
+    ],
+  }));
+  const query = "电影".repeat(80);
+  const variants = [
+    { language: "zh-CN", page: 1, query },
+    { language: "zh-CN", page: 2, query },
+    { language: "en-US", page: 1, query },
+    { language: "zh-CN", page: 1, query: `${query}续` },
+  ];
+
+  for (const input of variants) {
+    const first = await rpc.search(input);
+    expect(first).toMatchObject({
+      page: input.page,
+      results: [{ title: `${input.language}:${input.query}` }],
+    });
+    expect(await rpc.search(input)).toEqual(first);
+  }
+  expect(requests).toHaveLength(4);
+});
+
+test("returns upstream data even when KV reads and writes fail", async () => {
+  const { rpc, requests } = setup(() => ({ id, title: "Star Wars" }), {
+    get: () => Promise.reject(new Error("KV unavailable")),
+    put: () => Promise.reject(new Error("KV rate limited")),
+  });
+
+  expect(await rpc.movie.detail({ id })).toMatchObject({ title: "Star Wars" });
+  expect(requests).toHaveLength(1);
+});
+
+test("retries an upstream error and caches the successful response", async () => {
+  let calls = 0;
+  const { rpc } = setup(() =>
+    ++calls === 1 ? new Response(null, { status: 503 }) : { id, title: "Star Wars" },
+  );
+
+  await expect(rpc.movie.detail({ id })).rejects.toMatchObject({ code: "BAD_GATEWAY" });
+  expect(await rpc.movie.detail({ id })).toMatchObject({ title: "Star Wars" });
+  expect(await rpc.movie.detail({ id })).toMatchObject({ title: "Star Wars" });
+  expect(calls).toBe(2);
 });

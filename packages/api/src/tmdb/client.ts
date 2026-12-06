@@ -22,18 +22,32 @@ const KNOWN_FOR_LIMIT = 3;
 
 /** Bump when the shape of a cached response changes so old entries are ignored. */
 const CACHE_KEY_PREFIX = "tmdb:v1";
+const KV_KEY_MAX_BYTES = 512;
+const ONE_WEEK_SECONDS = 7 * 86_400;
 
 const CACHE_TTL_SECONDS = {
-  credits: 86_400,
+  credits: ONE_WEEK_SECONDS,
   detail: 86_400,
   discover: 900,
-  genres: 86_400,
-  images: 86_400,
+  genres: ONE_WEEK_SECONDS,
+  images: ONE_WEEK_SECONDS,
   search: 3600,
   season: 86_400,
   trending: 900,
   watchProviders: 21_600,
 } as const;
+
+const tmdbCacheKey = async (url: URL) => {
+  const key = `${CACHE_KEY_PREFIX}:${url.pathname}${url.search}`;
+  // The URL is percent-encoded (ASCII); non-ASCII searches can exceed KV's key limit.
+  if (key.length <= KV_KEY_MAX_BYTES) {
+    return key;
+  }
+
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
+  const hex = Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0"));
+  return `${CACHE_KEY_PREFIX}:sha256:${hex.join("")}`;
+};
 
 /**
  * The slice of Cloudflare KV (or any key/value store) the TMDB cache needs.
@@ -531,7 +545,7 @@ export const createTmdbClient = ({
 
   const request = async <Raw, Result>(
     path: string,
-    { language = defaultLanguage, ...params }: Record<string, string | number | undefined>,
+    params: Record<string, string | number | undefined>,
     ttlSeconds: number,
     map: (raw: Raw) => Result,
   ): Promise<Result> => {
@@ -542,21 +556,30 @@ export const createTmdbClient = ({
     }
 
     const url = new URL(`${TMDB_API_URL}${path}`);
-    url.searchParams.set("language", String(language));
+    // Watch providers omit language entirely; other endpoints may use the caller's default.
+    if ("language" in params) {
+      url.searchParams.set("language", String(params.language ?? defaultLanguage));
+    }
 
     for (const [key, value] of Object.entries(params)) {
-      if (value !== undefined) {
+      if (key !== "language" && value !== undefined) {
         url.searchParams.set(key, String(value));
       }
     }
 
     // Build the cache key before the credential is added so it never stores the key.
     // The raw response is cached, so request-specific mapping (such as region) stays per call.
-    const cacheKey = `${CACHE_KEY_PREFIX}:${url.pathname}?${url.searchParams.toString()}`;
-    const cached = await cache?.get(cacheKey);
+    const cacheKey = cache && (await tmdbCacheKey(url));
 
-    if (cached) {
-      return map(JSON.parse(cached) as Raw);
+    if (cache && cacheKey) {
+      try {
+        const cached = await cache.get(cacheKey);
+        if (cached) {
+          return map(JSON.parse(cached) as Raw);
+        }
+      } catch {
+        console.warn("TMDB cache read failed; fetching from TMDB");
+      }
     }
 
     const headers: Record<string, string> = { Accept: "application/json" };
@@ -581,12 +604,17 @@ export const createTmdbClient = ({
     }
 
     const raw = (await response.json()) as Raw;
+    const result = map(raw);
 
-    await cache?.put(cacheKey, JSON.stringify(raw), {
-      expirationTtl: ttlSeconds,
-    });
+    if (cache && cacheKey) {
+      try {
+        await cache.put(cacheKey, JSON.stringify(raw), { expirationTtl: ttlSeconds });
+      } catch {
+        console.warn("TMDB cache write failed; returning the upstream response");
+      }
+    }
 
-    return map(raw);
+    return result;
   };
 
   return {
@@ -660,10 +688,10 @@ export const createTmdbClient = ({
           (raw) => toMediaPage(raw, "movie"),
         ),
 
-      watchProviders: ({ id, language, region = defaultRegion }: MediaInput) =>
+      watchProviders: ({ id, region = defaultRegion }: MediaInput) =>
         request<RawWatchProviders, TmdbWatchProviders>(
           `/movie/${id}/watch/providers`,
-          { language },
+          {},
           CACHE_TTL_SECONDS.watchProviders,
           (raw) => toWatchProviders(raw, region),
         ),
@@ -734,10 +762,10 @@ export const createTmdbClient = ({
           (raw) => toMediaPage(raw, "tv"),
         ),
 
-      watchProviders: ({ id, language, region = defaultRegion }: MediaInput) =>
+      watchProviders: ({ id, region = defaultRegion }: MediaInput) =>
         request<RawWatchProviders, TmdbWatchProviders>(
           `/tv/${id}/watch/providers`,
-          { language },
+          {},
           CACHE_TTL_SECONDS.watchProviders,
           (raw) => toWatchProviders(raw, region),
         ),

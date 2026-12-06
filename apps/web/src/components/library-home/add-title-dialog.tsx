@@ -17,7 +17,6 @@ import { useTmdbSearchInput } from "@/utils/use-tmdb-search-input";
 
 import styles from "./library-home.module.css";
 
-const SEARCH_FRESH_MS = 5 * 60 * 1000;
 const ACTOR_LIMIT = 3;
 const normalizeQuery = (query: string) => query.trim().replaceAll(/\s+/gu, " ");
 
@@ -55,7 +54,6 @@ export const AddTitleDialog = () => {
       input: { query },
     }),
     retry: false,
-    staleTime: SEARCH_FRESH_MS,
   });
 
   let body: ReactNode;

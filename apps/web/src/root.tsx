@@ -6,7 +6,7 @@ import "@/components/arc/foundation.css";
 import { Toaster } from "@reelory/ui/components/sonner";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
   isRouteErrorResponse,
   Links,
@@ -27,7 +27,7 @@ import { setClerkAuthTokenGetter } from "@/utils/clerk-auth";
 
 import type { Route } from "./+types/root";
 import { ThemeProvider } from "./components/theme-provider";
-import { queryClient } from "./utils/orpc";
+import { createQueryClient } from "./utils/orpc";
 
 export const middleware: Route.MiddlewareFunction[] = [clerkMiddleware()];
 
@@ -55,6 +55,17 @@ function ClerkApiAuthBridge() {
   }, [getToken]);
 
   return null;
+}
+
+function ClerkApiQueries({ children }: { children: React.ReactNode }) {
+  const { sessionId } = useAuth();
+  // Some queries resolve locale or private data from the current Clerk session.
+  return <SessionQueryCache key={sessionId ?? "anonymous"}>{children}</SessionQueryCache>;
+}
+
+function SessionQueryCache({ children }: { children: React.ReactNode }) {
+  const [queryClient] = useState(createQueryClient);
+  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
 }
 
 export const links: Route.LinksFunction = () => [
@@ -102,7 +113,7 @@ function AppProviders({ loaderData }: { loaderData: Route.ComponentProps["loader
   return (
     <ClerkProvider loaderData={loaderData} localization={locale === "zh-CN" ? clerkZh : undefined}>
       <ClerkApiAuthBridge />
-      <QueryClientProvider client={queryClient}>
+      <ClerkApiQueries>
         <ThemeProvider
           attribute={["class", "data-theme"]}
           defaultTheme="dark"
@@ -113,7 +124,7 @@ function AppProviders({ loaderData }: { loaderData: Route.ComponentProps["loader
           <Toaster richColors />
         </ThemeProvider>
         <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
-      </QueryClientProvider>
+      </ClerkApiQueries>
     </ClerkProvider>
   );
 }

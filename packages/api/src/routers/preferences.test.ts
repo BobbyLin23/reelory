@@ -153,7 +153,7 @@ test("uses the saved preference over the request locale, and the request locale 
   ).toEqual({ language: "en-US", region: "US" });
 });
 
-test("sends a saved preference to TMDB for both metadata and provider region", async () => {
+test("uses saved preferences for metadata language and regional provider selection", async () => {
   const before = await resolveUserLocale({
     acceptLanguage: "en-US,en;q=0.9",
     db,
@@ -175,7 +175,7 @@ test("sends a saved preference to TMDB for both metadata and provider region", a
     flatrate: [{ providerName: "优酷" }],
     region: "CN",
   });
-  expect(requests.map((url) => url.searchParams.get("language"))).toEqual(["zh-CN", "zh-CN"]);
+  expect(requests.map((url) => url.searchParams.get("language"))).toEqual(["zh-CN", null]);
   expect(await tmdb.movie.detail({ id: 550, language: "en-US" })).toMatchObject({
     title: "Fight Club",
   });

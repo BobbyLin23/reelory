@@ -126,8 +126,10 @@ export function LocalePreferences({ defaultLocale }: { defaultLocale: TmdbLocale
     }
 
     queryClient.setQueryData(orpc.preferences.get.queryKey(), result);
-    // Title metadata and provider data already on screen refetch in the new locale.
-    await queryClient.invalidateQueries({ queryKey: orpc.tmdb.key() });
+    // Stop old-locale reads before refetching active queries in the new locale.
+    const tmdbQueries = { queryKey: orpc.tmdb.key() };
+    await queryClient.cancelQueries(tmdbQueries);
+    await queryClient.invalidateQueries(tmdbQueries);
     setChanges({});
     setSaved(true);
   };

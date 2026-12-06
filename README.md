@@ -56,6 +56,22 @@ bun run dev
 
 Open [http://localhost:5173](http://localhost:5173) in your browser to see the web application. The API is running at [http://localhost:3058](http://localhost:3058).
 
+## TMDB caching
+
+The browser reuses TMDB queries for 5 minutes for search, Discover feeds, and watch providers, or 15 minutes for other metadata. Inactive TMDB queries are kept in memory for up to 30 minutes. The cache is scoped to the current Clerk session and invalidated on metadata preference changes. Search still runs only on submit.
+
+The API Worker reuses successful public TMDB responses in the existing `TMDB_CACHE` KV binding:
+
+| Data                                  | KV lifetime |
+| ------------------------------------- | ----------- |
+| Discover and trending feeds           | 15 minutes  |
+| Search (including empty results)      | 1 hour      |
+| Watch-provider availability           | 6 hours     |
+| Movie and TV details, season episodes | 1 day       |
+| Credits, image metadata, genre lists  | 7 days      |
+
+KV keys distinguish the parameters sent to TMDB, including page and locale where applicable. Keys over 512 bytes are hashed. Watch-provider data is stored once per title and media type and filtered to the requested region when read. Cache failures fall back to TMDB; upstream errors are not cached. KV stores neither credentials nor private app data such as lists, watch logs, or settings. Poster and backdrop files still use TMDB's image CDN directly.
+
 ## Production Deployment
 
 Reelory deploys as two Cloudflare Workers: `reelory-web` serves the React Router app and `reelory-server` serves the oRPC API. `apps/server/wrangler.jsonc` binds the `reelory` D1 database and the `TMDB_CACHE` KV namespace. There is no deploy workflow; both workers are published manually with `wrangler deploy` from their app directories. Clerk reads its keys from Worker bindings at runtime, so changing Clerk instances means updating those bindings; only a changed API origin (`VITE_SERVER_URL`) needs a rebuild.

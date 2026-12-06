@@ -22,7 +22,7 @@ const toastLocale = () => {
 };
 
 export function createQueryClient() {
-  return new QueryClient({
+  const cache = new QueryClient({
     queryCache: new QueryCache({
       onError: (error, query) => {
         const locale = toastLocale();
@@ -37,9 +37,24 @@ export function createQueryClient() {
       },
     }),
   });
-}
 
-export const queryClient = createQueryClient();
+  const minute = 60_000;
+  cache.setQueryDefaults(orpc.tmdb.key(), { gcTime: 30 * minute, staleTime: 15 * minute });
+  for (const feed of [
+    orpc.tmdb.trending,
+    orpc.tmdb.movie.nowPlaying,
+    orpc.tmdb.movie.topRated,
+    orpc.tmdb.movie.upcoming,
+    orpc.tmdb.movie.watchProviders,
+    orpc.tmdb.search,
+    orpc.tmdb.tv.onTheAir,
+    orpc.tmdb.tv.topRated,
+    orpc.tmdb.tv.watchProviders,
+  ]) {
+    cache.setQueryDefaults(feed.key(), { staleTime: 5 * minute });
+  }
+  return cache;
+}
 
 export const link = new RPCLink({
   headers: async () => {
