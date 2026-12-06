@@ -122,9 +122,14 @@ export const AddTitleDialog = () => {
       }}
     >
       <DialogTrigger asChild>
-        <Button size="lg" type="button">
+        <Button
+          aria-label={t("add.button")}
+          className={styles.actionTrigger}
+          size="lg"
+          type="button"
+        >
           <Plus aria-hidden="true" />
-          {t("add.button")}
+          <span className={styles.actionLabel}>{t("add.button")}</span>
         </Button>
       </DialogTrigger>
       <DialogContent

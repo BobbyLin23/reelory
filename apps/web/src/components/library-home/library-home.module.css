@@ -1,5 +1,6 @@
 .page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-6);
   min-width: 0;
 }
@@ -12,10 +13,18 @@
   gap: var(--space-4);
 }
 
+.introWrap {
+  display: grid;
+}
+
 .pageActions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+.mobileTabs {
+  display: none;
 }
 
 .titleSearch {
@@ -84,11 +93,6 @@
 .library {
   display: grid;
   gap: var(--space-6);
-  min-width: 0;
-}
-
-.statusControl {
-  display: block;
   min-width: 0;
 }
 
@@ -226,6 +230,11 @@
   gap: var(--space-1);
 }
 
+/* The phone cards use the ISO date so a localized date never wraps at three columns. */
+.dateCompact {
+  display: none;
+}
+
 .rating {
   display: inline-flex;
   align-items: center;
@@ -245,34 +254,160 @@
   white-space: nowrap;
 }
 
-@media (min-width: 900px) {
-  .statusControl {
-    display: none;
-  }
-}
-
 @media (max-width: 899px) {
+  .page {
+    gap: var(--space-5);
+  }
+
   .pageHeader {
-    display: grid;
-    gap: var(--space-4);
+    display: flex;
+    min-width: 0;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: var(--space-3);
+    padding-top: calc(var(--space-2) + env(safe-area-inset-top, 0px));
+  }
+
+  .introWrap {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .mobileTabs {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: clamp(0.625rem, 2.6vw, 1.125rem);
+  }
+
+  .mobileTab {
+    position: relative;
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    padding: 0 0 0.25rem;
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: var(--font-display);
+    font-size: clamp(1.125rem, 5.6vw, 1.375rem);
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: color var(--duration-fast) var(--ease-standard);
+  }
+
+  .mobileTab[aria-pressed="true"] {
+    color: var(--foreground);
+  }
+
+  .mobileTab[aria-pressed="true"]::after {
+    position: absolute;
+    right: 0;
+    bottom: 0.125rem;
+    left: 0;
+    height: 0.1875rem;
+    border-radius: var(--radius-pill);
+    background: var(--tone-sky);
+    content: "";
   }
 
   .pageActions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-2);
+    flex: none;
+    flex-wrap: nowrap;
+    gap: var(--space-1);
   }
 
   .pageActions button {
-    width: 100%;
+    width: auto;
+  }
+
+  .actionTrigger.actionTrigger {
+    width: 2.75rem;
+    min-width: 2.75rem;
+    height: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--foreground);
+  }
+
+  .actionTrigger.actionTrigger:disabled {
+    color: var(--text-muted);
+    opacity: 1;
+  }
+
+  .actionLabel {
+    display: none;
+  }
+
+  .shelf {
+    gap: 0;
+  }
+
+  .shelfTitle {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .grid {
-    gap: var(--space-5) var(--space-3);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-5) var(--space-2);
   }
 
-  .shelfHeading {
-    font-size: var(--text-lg);
+  .cardPoster {
+    border-radius: calc(var(--radius-control) - 4px);
+  }
+
+  .dateFull,
+  .yearMeta,
+  .watchDivider,
+  .rating {
+    display: none;
+  }
+
+  .dateCompact {
+    display: inline;
+  }
+
+  .watchMeta {
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 600px) and (max-width: 899px) {
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+    gap: var(--space-6) var(--space-3);
+  }
+}
+
+/* The smallest phones tighten the row a little so the tabs, search, and add still share one line. */
+@media (max-width: 340px) {
+  .pageHeader,
+  .mobileTabs {
+    gap: var(--space-2);
+  }
+
+  .mobileTab {
+    font-size: var(--text-base);
+  }
+
+  .pageActions {
+    gap: 0;
   }
 }
 

@@ -159,7 +159,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
 
   return (
-    <div className={styles.shell}>
+    <div className={styles.shell} data-home={pathname === "/" ? "true" : undefined}>
       <a className={styles.skipLink} href="#main-content">
         {t("nav.skip")}
       </a>

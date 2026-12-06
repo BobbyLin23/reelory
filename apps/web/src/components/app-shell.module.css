@@ -315,6 +315,17 @@
   opacity: 1;
 }
 
+/* Home on a phone is the library itself: its own header carries the status tabs and actions, so the brand bar steps aside. */
+@media (max-width: 899px) {
+  .shell[data-home] .mobileBar {
+    display: none;
+  }
+
+  .shell[data-home] .container {
+    padding-top: 0;
+  }
+}
+
 @media (min-width: 900px) {
   .mobileBar {
     display: none;

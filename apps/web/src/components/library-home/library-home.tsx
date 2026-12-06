@@ -5,13 +5,10 @@ import { useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import { Alert } from "@/components/arc/alert/alert";
-import { Badge } from "@/components/arc/badge/badge";
 import { Button } from "@/components/arc/button/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/arc/dialog/dialog";
 import { EmptyState } from "@/components/arc/empty-state/empty-state";
 import { SearchField } from "@/components/arc/search-field/search-field";
-import SegmentedControl from "@/components/arc/segmented-control/segmented-control";
-import type { Segment } from "@/components/arc/segmented-control/segmented-control";
 import { Skeleton } from "@/components/arc/skeleton/skeleton";
 import { StaggerItem } from "@/components/motion/stagger-item";
 import { PageIntro } from "@/components/page-intro";
@@ -91,9 +88,16 @@ const LibrarySearch = ({ entries }: { entries: LibraryItem[] | undefined }) => {
       }}
     >
       <DialogTrigger asChild>
-        <Button disabled={entries === undefined} size="lg" type="button" variant="secondary">
+        <Button
+          aria-label={t("records.searchButton")}
+          className={styles.actionTrigger}
+          disabled={entries === undefined}
+          size="lg"
+          type="button"
+          variant="secondary"
+        >
           <Search aria-hidden="true" />
-          {t("records.searchButton")}
+          <span className={styles.actionLabel}>{t("records.searchButton")}</span>
         </Button>
       </DialogTrigger>
       <DialogContent
@@ -157,8 +161,11 @@ const WatchMeta = ({ watch }: { watch: LibraryItem["latestWatch"] }) => {
   return (
     <p className={styles.meta}>
       <span aria-hidden="true" className={styles.watchMeta}>
-        {date}
-        {date !== null && rating !== null ? <span>·</span> : null}
+        {date === null ? null : <span className={styles.dateFull}>{date}</span>}
+        {watch.watchedOn === null ? null : (
+          <span className={styles.dateCompact}>{watch.watchedOn}</span>
+        )}
+        {date !== null && rating !== null ? <span className={styles.watchDivider}>·</span> : null}
         {rating === null ? null : (
           <span className={styles.rating}>
             <Star className={styles.star} fill="currentColor" size={12} strokeWidth={0} />
@@ -179,7 +186,7 @@ const TitleMeta = ({ entry }: { entry: LibraryItem }) => {
   const { t } = useI18n();
 
   return (
-    <p className={styles.meta}>
+    <p className={`${styles.meta} ${styles.yearMeta}`}>
       {entry.year ?? t("common.noYear")} · {kindLabel(entry.mediaType, t)}
     </p>
   );
@@ -235,10 +242,40 @@ export const LibraryHome = () => {
   const status: LibraryStatus = isLibraryStatus(statusParam) ? statusParam : "want";
   const counts = libraryQuery.data?.counts ?? { want: 0, watched: 0, watching: 0 };
   const entries = libraryQuery.data?.entries ?? [];
+  const visible = entries.filter((entry) => entry.status === status);
+
+  // The URL carries the status so the sidebar, the phone tabs, and a shared link all show the same shelf.
+  const changeStatus = (value: string) => {
+    if (!isLibraryStatus(value)) {
+      return;
+    }
+    const next = new URLSearchParams(searchParams);
+    next.set("status", value);
+    setSearchParams(next, { replace: true });
+  };
 
   const intro = (
     <header className={styles.pageHeader}>
-      <PageIntro description={t("records.description")} title={t("records.title")} />
+      <div className={styles.introWrap}>
+        <PageIntro description={t("records.description")} title={t("records.title")} />
+      </div>
+      <div aria-label={t("records.statusControl")} className={styles.mobileTabs} role="group">
+        {LIBRARY_STATUSES.map((value) => {
+          const label = libraryStatusLabel(value, locale);
+          return (
+            <button
+              key={value}
+              aria-label={`${label}, ${t("count.titles", { count: counts[value] })}`}
+              aria-pressed={status === value}
+              className={styles.mobileTab}
+              type="button"
+              onClick={() => changeStatus(value)}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
       <div className={styles.pageActions}>
         <LibrarySearch entries={libraryQuery.data?.entries} />
         <AddTitleDialog />
@@ -258,13 +295,6 @@ export const LibraryHome = () => {
       </div>
     );
   }
-
-  const visible = entries.filter((entry) => entry.status === status);
-  const statusOptions: Segment[] = LIBRARY_STATUSES.map((value) => ({
-    accessory: <Badge size="sm">{counts[value]}</Badge>,
-    label: libraryStatusLabel(value, locale),
-    value,
-  }));
   const emptyStates: Record<LibraryStatus, { description: string; title: string }> = {
     want: {
       description: t("records.emptyWantDescription"),
@@ -280,30 +310,11 @@ export const LibraryHome = () => {
     },
   };
 
-  // The URL carries the status so the sidebar, the phone chips, and a shared link all show the same shelf.
-  const changeStatus = (value: string) => {
-    if (!isLibraryStatus(value)) {
-      return;
-    }
-    const next = new URLSearchParams(searchParams);
-    next.set("status", value);
-    setSearchParams(next, { replace: true });
-  };
-
   return (
     <div className={styles.page}>
       {intro}
       <Skeleton label={t("records.loading")} lines={6} loading={libraryQuery.isPending}>
         <div className={styles.library}>
-          <div className={styles.statusControl}>
-            <SegmentedControl
-              fullWidth
-              label={t("records.statusControl")}
-              options={statusOptions}
-              value={status}
-              onValueChange={changeStatus}
-            />
-          </div>
           <section aria-labelledby="records-shelf" className={styles.shelf}>
             <div key={status} className={styles.shelfTitle}>
               <h2 className={styles.shelfHeading} id="records-shelf">
