@@ -1,7 +1,7 @@
 import type { TmdbMediaSummary, TmdbTitleSummary } from "@reelory/api/tmdb/schemas";
 import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
@@ -13,12 +13,13 @@ import { Skeleton } from "@/components/arc/skeleton/skeleton";
 import { useI18n } from "@/i18n/i18n";
 import { tmdbImageUrl, yearFromDate } from "@/utils/media";
 import { orpc } from "@/utils/orpc";
+import { useTmdbSearchInput } from "@/utils/use-tmdb-search-input";
 
 import styles from "./library-home.module.css";
 
-const SEARCH_DEBOUNCE_MS = 300;
 const SEARCH_FRESH_MS = 5 * 60 * 1000;
 const ACTOR_LIMIT = 3;
+const normalizeQuery = (query: string) => query.trim().replaceAll(/\s+/gu, " ");
 
 const titleMatches = (results: TmdbMediaSummary[]) => {
   const matches = new Map<string, { title: TmdbTitleSummary; actor?: string }>();
@@ -45,30 +46,23 @@ const titleMatches = (results: TmdbMediaSummary[]) => {
 export const AddTitleDialog = () => {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [settled, setSettled] = useState("");
-  const [composing, setComposing] = useState(false);
+  const { fieldProps, onSubmit, query, reset, settledQuery, waiting } =
+    useTmdbSearchInput(normalizeQuery);
   const field = useRef<HTMLInputElement>(null);
-  const normalized = query.trim().replaceAll(/\s+/gu, " ");
-  const ready = open && !composing && normalized !== "" && normalized === settled;
-
-  useEffect(() => {
-    if (!open || composing || !normalized) {
-      return;
-    }
-    const timer = setTimeout(() => setSettled(normalized), SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [open, composing, normalized]);
+  const ready = open && !waiting && query !== "";
 
   const search = useQuery({
-    ...orpc.tmdb.search.queryOptions({ enabled: ready, input: { query: ready ? settled : "" } }),
+    ...orpc.tmdb.search.queryOptions({
+      enabled: ready,
+      input: { query: ready ? settledQuery : "" },
+    }),
     retry: false,
     staleTime: SEARCH_FRESH_MS,
   });
 
   let body: ReactNode;
   let status = "";
-  if (!normalized) {
+  if (query === "") {
     body = null;
   } else if (!ready || search.isPending) {
     status = t("add.searching");
@@ -127,9 +121,7 @@ export const AddTitleDialog = () => {
       onOpenChange={(next) => {
         setOpen(next);
         if (!next) {
-          setQuery("");
-          setSettled("");
-          setComposing(false);
+          reset();
         }
       }}
     >
@@ -149,18 +141,17 @@ export const AddTitleDialog = () => {
         }}
       >
         <div className={styles.titleSearch}>
-          <SearchField
-            ref={field}
-            autoComplete="off"
-            clearLabel={t("arc.search.clear")}
-            label={t("add.fieldLabel")}
-            maxLength={200}
-            placeholder={t("add.placeholder")}
-            value={query}
-            onCompositionEnd={() => setComposing(false)}
-            onCompositionStart={() => setComposing(true)}
-            onValueChange={setQuery}
-          />
+          <form onSubmit={onSubmit}>
+            <SearchField
+              {...fieldProps}
+              ref={field}
+              autoComplete="off"
+              clearLabel={t("arc.search.clear")}
+              label={t("add.fieldLabel")}
+              maxLength={200}
+              placeholder={t("add.placeholder")}
+            />
+          </form>
           <output className={styles.srOnly}>{status}</output>
           {body}
         </div>

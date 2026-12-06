@@ -26,14 +26,13 @@ import { translate } from "@/i18n/messages";
 import type { MediaType } from "@/utils/media";
 import { tmdbImageUrl, yearFromDate } from "@/utils/media";
 import { orpc } from "@/utils/orpc";
+import { useTmdbSearchInput } from "@/utils/use-tmdb-search-input";
 
 import { countLabel } from "./lists";
 import type { ListTitle } from "./use-list-titles";
 import { listTitleKey, useListTitles } from "./use-list-titles";
 
 import styles from "./lists.module.css";
-
-const SEARCH_DEBOUNCE_MS = 300;
 
 const kindLabel = (mediaType: MediaType, locale: Locale) =>
   translate(locale, mediaType === "movie" ? "common.film" : "common.series");
@@ -594,43 +593,11 @@ const TitleSearch = ({
   inList: Set<string>;
   onAdd: (ref: TitleRef) => void;
 }) => {
-  const [query, setQuery] = useState("");
-  const [settledQuery, setSettledQuery] = useState("");
-  const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(
-    () => () => {
-      if (debounce.current !== null) {
-        clearTimeout(debounce.current);
-      }
-    },
-    [],
-  );
-
-  // Search waits for typing to pause, so a title is added once the field settles.
-  const changeQuery = (value: string) => {
-    if (debounce.current !== null) {
-      clearTimeout(debounce.current);
-      debounce.current = null;
-    }
-    setQuery(value);
-    const trimmed = value.trim();
-    if (trimmed === "") {
-      setSettledQuery("");
-      return;
-    }
-    if (trimmed === settledQuery) {
-      return;
-    }
-    debounce.current = setTimeout(() => setSettledQuery(trimmed), SEARCH_DEBOUNCE_MS);
-  };
-
   const { t } = useI18n();
-  const searchActive = query.trim() !== "";
-  const waiting = settledQuery !== query.trim();
+  const { fieldProps, onSubmit, query, settledQuery, waiting } = useTmdbSearchInput();
 
   let content: ReactNode = null;
-  if (searchActive) {
+  if (query !== "") {
     content = waiting ? (
       <Skeleton label={t("discover.searching")} lines={5} />
     ) : (
@@ -650,15 +617,16 @@ const TitleSearch = ({
         {t("lists.addTitles")}
       </h2>
       <p className={styles.note}>{t("lists.addTitlesDescription")}</p>
-      <SearchField
-        autoComplete="off"
-        clearLabel={t("arc.search.clear")}
-        label={t("lists.searchLabel")}
-        maxLength={200}
-        placeholder={t("lists.searchPlaceholder")}
-        value={query}
-        onValueChange={changeQuery}
-      />
+      <form onSubmit={onSubmit}>
+        <SearchField
+          {...fieldProps}
+          autoComplete="off"
+          clearLabel={t("arc.search.clear")}
+          label={t("lists.searchLabel")}
+          maxLength={200}
+          placeholder={t("lists.searchPlaceholder")}
+        />
+      </form>
       {content}
     </section>
   );

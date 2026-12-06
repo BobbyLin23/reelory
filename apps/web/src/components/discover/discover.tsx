@@ -1,7 +1,7 @@
 import type { TmdbMediaSummary, TmdbTitleSummary } from "@reelory/api/tmdb/schemas";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Search, SearchX, Star } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
@@ -17,10 +17,10 @@ import type { Locale } from "@/i18n/locale";
 import { translate } from "@/i18n/messages";
 import { formatVote, tmdbImageUrl, yearFromDate } from "@/utils/media";
 import { orpc } from "@/utils/orpc";
+import { useTmdbSearchInput } from "@/utils/use-tmdb-search-input";
 
 import styles from "./discover.module.css";
 
-const SEARCH_DEBOUNCE_MS = 300;
 const HERO_LIMIT = 6;
 const ROW_LIMIT = 10;
 
@@ -398,45 +398,12 @@ const SearchResults = ({ query }: { query: string }) => {
 
 export const Discover = () => {
   const { t } = useI18n();
-  const [query, setQuery] = useState("");
-  const [settledQuery, setSettledQuery] = useState("");
-  const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(
-    () => () => {
-      if (debounce.current !== null) {
-        clearTimeout(debounce.current);
-      }
-    },
-    [],
-  );
-
-  // Search waits for typing to pause; an empty field drops back to browsing at once.
-  const changeQuery = (value: string) => {
-    if (debounce.current !== null) {
-      clearTimeout(debounce.current);
-      debounce.current = null;
-    }
-    setQuery(value);
-    const trimmed = value.trim();
-    if (trimmed === "") {
-      setSettledQuery("");
-      return;
-    }
-    if (trimmed === settledQuery) {
-      return;
-    }
-    debounce.current = setTimeout(() => setSettledQuery(trimmed), SEARCH_DEBOUNCE_MS);
-  };
-
-  const searchActive = query.trim() !== "";
-  // A query still in the debounce window counts as pending too, so old results never show.
-  const waitingForQuery = settledQuery !== query.trim();
+  const { fieldProps, onSubmit, query, settledQuery, waiting } = useTmdbSearchInput();
 
   let content: ReactNode;
-  if (!searchActive) {
+  if (query === "") {
     content = <Browse />;
-  } else if (waitingForQuery) {
+  } else if (waiting) {
     content = <Skeleton label={t("discover.searching")} lines={5} />;
   } else {
     content = <SearchResults query={settledQuery} />;
@@ -446,17 +413,16 @@ export const Discover = () => {
     <div className={styles.page}>
       <header className={styles.header}>
         <h1 className={styles.title}>{t("discover.title")}</h1>
-        <div className={styles.search}>
+        <form className={styles.search} onSubmit={onSubmit}>
           <SearchField
+            {...fieldProps}
             autoComplete="off"
             clearLabel={t("arc.search.clear")}
             label={t("discover.searchLabel")}
             maxLength={200}
             placeholder={t("discover.searchPlaceholder")}
-            value={query}
-            onValueChange={changeQuery}
           />
-        </div>
+        </form>
       </header>
       {content}
     </div>
