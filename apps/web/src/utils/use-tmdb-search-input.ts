@@ -1,42 +1,32 @@
-import { useEffect, useState } from "react";
-import type { CompositionEvent, KeyboardEvent, SubmitEvent } from "react";
+import { useRef, useState } from "react";
+import type { KeyboardEvent, SubmitEvent } from "react";
 
-const SEARCH_DEBOUNCE_MS = 300;
 const trimQuery = (value: string) => value.trim();
 
 export const useTmdbSearchInput = (normalize = trimQuery) => {
   const [value, setValue] = useState("");
-  const [settledQuery, setSettledQuery] = useState("");
-  const [composing, setComposing] = useState(false);
-  const query = normalize(value);
-  const waiting = composing || query !== settledQuery;
-
-  useEffect(() => {
-    if (composing || query === "" || query === settledQuery) {
-      return;
-    }
-    const timer = setTimeout(() => setSettledQuery(query), SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [composing, query, settledQuery]);
+  const [query, setQuery] = useState("");
+  const composing = useRef(false);
 
   const changeValue = (next: string) => {
     setValue(next);
     if (normalize(next) === "") {
-      setSettledQuery("");
+      setQuery("");
     }
   };
 
   return {
     fieldProps: {
       enterKeyHint: "search" as const,
-      onCompositionEnd: (event: CompositionEvent<HTMLInputElement>) => {
-        changeValue(event.currentTarget.value);
-        setComposing(false);
+      onCompositionEnd: () => {
+        composing.current = false;
       },
-      onCompositionStart: () => setComposing(true),
+      onCompositionStart: () => {
+        composing.current = true;
+      },
       onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
         // Safari may report CompositionEnd before the Enter that confirmed the candidate.
-        if (event.key === "Enter" && event.keyCode === 229 && !composing) {
+        if (event.key === "Enter" && event.keyCode === 229 && !composing.current) {
           event.preventDefault();
         }
       },
@@ -45,16 +35,14 @@ export const useTmdbSearchInput = (normalize = trimQuery) => {
     },
     onSubmit: (event: SubmitEvent<HTMLFormElement>) => {
       event.preventDefault();
-      if (!composing) {
-        setSettledQuery(query);
+      if (!composing.current) {
+        setQuery(normalize(value));
       }
     },
     query,
     reset: () => {
       changeValue("");
-      setComposing(false);
+      composing.current = false;
     },
-    settledQuery,
-    waiting,
   };
 };

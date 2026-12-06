@@ -7,7 +7,6 @@ import type {
   KeyboardEvent as ReactKeyboardEvent,
   MouseEvent as ReactMouseEvent,
   PointerEvent as ReactPointerEvent,
-  ReactNode,
 } from "react";
 import { Link, useNavigate } from "react-router";
 
@@ -594,22 +593,7 @@ const TitleSearch = ({
   onAdd: (ref: TitleRef) => void;
 }) => {
   const { t } = useI18n();
-  const { fieldProps, onSubmit, query, settledQuery, waiting } = useTmdbSearchInput();
-
-  let content: ReactNode = null;
-  if (query !== "") {
-    content = waiting ? (
-      <Skeleton label={t("discover.searching")} lines={5} />
-    ) : (
-      <SearchResults
-        addingKey={addingKey}
-        inList={inList}
-        key={settledQuery}
-        query={settledQuery}
-        onAdd={onAdd}
-      />
-    );
-  }
+  const { fieldProps, onSubmit, query } = useTmdbSearchInput();
 
   return (
     <section aria-labelledby="add-titles-heading" className={styles.section}>
@@ -627,7 +611,15 @@ const TitleSearch = ({
           placeholder={t("lists.searchPlaceholder")}
         />
       </form>
-      {content}
+      {query === "" ? null : (
+        <SearchResults
+          addingKey={addingKey}
+          inList={inList}
+          key={query}
+          query={query}
+          onAdd={onAdd}
+        />
+      )}
     </section>
   );
 };

@@ -398,16 +398,7 @@ const SearchResults = ({ query }: { query: string }) => {
 
 export const Discover = () => {
   const { t } = useI18n();
-  const { fieldProps, onSubmit, query, settledQuery, waiting } = useTmdbSearchInput();
-
-  let content: ReactNode;
-  if (query === "") {
-    content = <Browse />;
-  } else if (waiting) {
-    content = <Skeleton label={t("discover.searching")} lines={5} />;
-  } else {
-    content = <SearchResults query={settledQuery} />;
-  }
+  const { fieldProps, onSubmit, query } = useTmdbSearchInput();
 
   return (
     <div className={styles.page}>
@@ -424,7 +415,7 @@ export const Discover = () => {
           />
         </form>
       </header>
-      {content}
+      {query === "" ? <Browse /> : <SearchResults query={query} />}
     </div>
   );
 };

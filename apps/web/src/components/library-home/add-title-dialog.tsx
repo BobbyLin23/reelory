@@ -46,15 +46,13 @@ const titleMatches = (results: TmdbMediaSummary[]) => {
 export const AddTitleDialog = () => {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
-  const { fieldProps, onSubmit, query, reset, settledQuery, waiting } =
-    useTmdbSearchInput(normalizeQuery);
+  const { fieldProps, onSubmit, query, reset } = useTmdbSearchInput(normalizeQuery);
   const field = useRef<HTMLInputElement>(null);
-  const ready = open && !waiting && query !== "";
 
   const search = useQuery({
     ...orpc.tmdb.search.queryOptions({
-      enabled: ready,
-      input: { query: ready ? settledQuery : "" },
+      enabled: open && query !== "",
+      input: { query },
     }),
     retry: false,
     staleTime: SEARCH_FRESH_MS,
@@ -64,7 +62,7 @@ export const AddTitleDialog = () => {
   let status = "";
   if (query === "") {
     body = null;
-  } else if (!ready || search.isPending) {
+  } else if (search.isPending) {
     status = t("add.searching");
     body = <Skeleton aria-hidden="true" label={t("add.searching")} lines={3} />;
   } else if (search.isError) {
