@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button as GlassButton } from "glisse";
 import { EyeOff, Search, Star } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -12,6 +12,7 @@ import { SearchField } from "@/components/arc/search-field/search-field";
 import { Skeleton } from "@/components/arc/skeleton/skeleton";
 import { StaggerItem } from "@/components/motion/stagger-item";
 import { PageIntro } from "@/components/page-intro";
+import { LogSheet } from "@/components/title-page/log-sheet";
 import { UnwatchDialog } from "@/components/unwatch-dialog";
 import { useI18n } from "@/i18n/i18n";
 import type { LibraryStatus, MediaType } from "@/utils/media";
@@ -20,6 +21,7 @@ import {
   formatStars,
   formatWatchDate,
   isLibraryStatus,
+  librarySnapshot,
   libraryStatusLabel,
   originalTitleOf,
   titleWithOriginal,
@@ -28,15 +30,22 @@ import {
 import { client, orpc } from "@/utils/orpc";
 
 import { AddTitleDialog } from "./add-title-dialog";
+import { TitlePreview } from "./title-preview";
 
 import styles from "./library-home.module.css";
 
-interface LibraryItem {
+export interface LibraryItem {
+  genres: string[];
   id: string;
-  latestWatch: { rating: number | null; watchedOn: string | null } | null;
+  latestWatch: {
+    rating: number | null;
+    tags: string[];
+    watchedOn: string | null;
+  } | null;
   mediaType: MediaType;
   originalTitle: string | null;
   posterPath: string | null;
+  progress: { episode: number; season: number; watchedEpisodes: number } | null;
   status: LibraryStatus;
   title: string;
   tmdbId: number;
@@ -210,9 +219,11 @@ const TitleMeta = ({ entry }: { entry: LibraryItem }) => {
 
 const PosterGrid = ({
   entries,
+  onPreview,
   onUnwatch,
 }: {
   entries: LibraryItem[];
+  onPreview: (entry: LibraryItem) => void;
   onUnwatch: (entry: LibraryItem) => void;
 }) => {
   const { t } = useI18n();
@@ -224,7 +235,29 @@ const PosterGrid = ({
         return (
           <StaggerItem index={index} key={entry.id}>
             <div className={styles.cardWrap}>
-              <Link className={styles.card} to={titlePath(entry)}>
+              <Link
+                aria-haspopup={entry.status === "want" ? undefined : "dialog"}
+                className={styles.card}
+                to={titlePath(entry)}
+                onClick={(event) => {
+                  // Want still opens the page where it can be saved; the other shelves
+                  // answer the click here. Modified presses keep the link's own behavior,
+                  // so opening the title in a new tab still works.
+                  if (
+                    entry.status === "want" ||
+                    event.defaultPrevented ||
+                    event.button !== 0 ||
+                    event.metaKey ||
+                    event.ctrlKey ||
+                    event.shiftKey ||
+                    event.altKey
+                  ) {
+                    return;
+                  }
+                  event.preventDefault();
+                  onPreview(entry);
+                }}
+              >
                 <Poster className={styles.cardPoster} path={entry.posterPath} size="w500" />
                 <div className={styles.cardCopy}>
                   <p className={styles.cardTitle}>{entry.title}</p>
@@ -262,11 +295,21 @@ const PosterGrid = ({
 
 export const LibraryHome = () => {
   const { locale, t } = useI18n();
-  const libraryQuery = useQuery(orpc.library.overview.queryOptions());
   const queryClient = useQueryClient();
+  const libraryQuery = useQuery(orpc.library.overview.queryOptions());
   const [searchParams, setSearchParams] = useSearchParams();
   const [unwatchTarget, setUnwatchTarget] = useState<LibraryItem | null>(null);
   const backfillRequested = useRef(false);
+  const [preview, setPreview] = useState<LibraryItem | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [recordTarget, setRecordTarget] = useState<LibraryItem | null>(null);
+  const setStatus = useMutation(orpc.library.setStatus.mutationOptions());
+  const recordTv = useQuery(
+    orpc.tmdb.tv.detail.queryOptions({
+      enabled: recordTarget?.mediaType === "tv",
+      input: { id: recordTarget?.tmdbId ?? 0 },
+    }),
+  );
   const statusParam = searchParams.get("status");
   const status: LibraryStatus = isLibraryStatus(statusParam) ? statusParam : "want";
   const counts = libraryQuery.data?.counts ?? { want: 0, watched: 0, watching: 0 };
@@ -306,6 +349,54 @@ export const LibraryHome = () => {
     const next = new URLSearchParams(searchParams);
     next.set("status", value);
     setSearchParams(next, { replace: true });
+  };
+
+  const openPreview = (entry: LibraryItem) => {
+    setPreview(entry);
+    setPreviewOpen(true);
+  };
+
+  // The preview leaves the top layer before the watch sheet mounts, so the two
+  // native dialogs never stack.
+  const recordProgress = () => {
+    if (preview === null) {
+      return;
+    }
+    setPreview(null);
+    setPreviewOpen(false);
+    setRecordTarget(preview);
+  };
+
+  // A whole-series watch finishes the series, as it does on the title page; a
+  // single episode leaves it on the Watching shelf.
+  const handleRecorded = async (watch: { season: number | null }) => {
+    if (recordTarget === null) {
+      return;
+    }
+    const next = recordTarget.mediaType === "tv" && watch.season !== null ? "watching" : "watched";
+    if (next === recordTarget.status) {
+      return;
+    }
+    try {
+      await setStatus.mutateAsync({
+        mediaType: recordTarget.mediaType,
+        snapshot: librarySnapshot({
+          genres: recordTarget.genres.map((name) => ({ name })),
+          originalTitle: recordTarget.originalTitle,
+          posterPath: recordTarget.posterPath,
+          title: recordTarget.title,
+          year: recordTarget.year,
+        }),
+        status: next,
+        tmdbId: recordTarget.tmdbId,
+      });
+    } catch {
+      // The watch itself is saved; the shelf keeps its old status so the user can retry.
+    }
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: orpc.library.overview.key() }),
+      queryClient.invalidateQueries({ queryKey: orpc.library.list.key() }),
+    ]);
   };
 
   const intro = (
@@ -381,11 +472,35 @@ export const LibraryHome = () => {
             {visible.length === 0 ? (
               <EmptyState {...emptyStates[status]} />
             ) : (
-              <PosterGrid entries={visible} onUnwatch={setUnwatchTarget} />
+              <PosterGrid entries={visible} onPreview={openPreview} onUnwatch={setUnwatchTarget} />
             )}
           </section>
         </div>
       </Skeleton>
+      {preview === null ? null : (
+        <TitlePreview
+          entry={preview}
+          open={previewOpen}
+          onOpenChange={setPreviewOpen}
+          onRecordProgress={recordProgress}
+        />
+      )}
+      {recordTarget === null ? null : (
+        <LogSheet
+          entry={null}
+          formKey={`${recordTarget.mediaType}:${recordTarget.tmdbId}`}
+          mediaType="tv"
+          open
+          seasons={recordTv.data?.seasons ?? []}
+          tmdbId={recordTarget.tmdbId}
+          onOpenChange={(open) => {
+            if (!open) {
+              setRecordTarget(null);
+            }
+          }}
+          onSaved={handleRecorded}
+        />
+      )}
       {unwatchTarget === null ? null : (
         <UnwatchDialog
           mediaType={unwatchTarget.mediaType}

@@ -284,8 +284,22 @@ test("summarizes counts, the latest watch, and the furthest episode per title", 
   });
   await bob.library.setStatus({ ...series, snapshot, status: "want" });
 
-  await alice.watch.log({ ...series, episode: 2, rating: 6, season: 1, watchedOn: "2026-11-01" });
-  await alice.watch.log({ ...series, episode: 1, rating: 8, season: 2, watchedOn: "2026-11-10" });
+  await alice.watch.log({
+    ...series,
+    episode: 2,
+    rating: 6,
+    season: 1,
+    tags: ["cinema"],
+    watchedOn: "2026-11-01",
+  });
+  await alice.watch.log({
+    ...series,
+    episode: 1,
+    rating: 8,
+    season: 2,
+    tags: ["favorite", "with friends"],
+    watchedOn: "2026-11-10",
+  });
   // A backfilled earlier episode is the furthest progress even though a later watch holds the date.
   await alice.watch.log({ ...series, episode: 4, rating: 4, season: 1, watchedOn: "2026-11-05" });
   // A rewatch of an episode already recorded does not count twice toward the bar.
@@ -300,11 +314,11 @@ test("summarizes counts, the latest watch, and the furthest episode per title", 
   );
   const byTitle = new Map(overview.entries.map((entry) => [entry.title, entry]));
   expect(byTitle.get("Series")).toMatchObject({
-    latestWatch: { rating: 8, watchedOn: "2026-11-10" },
+    latestWatch: { rating: 8, tags: ["favorite", "with friends"], watchedOn: "2026-11-10" },
     progress: { episode: 1, season: 2, watchedEpisodes: 3 },
   });
   expect(byTitle.get("Film")).toMatchObject({
-    latestWatch: { rating: 9, watchedOn: null },
+    latestWatch: { rating: 9, tags: [], watchedOn: null },
     progress: null,
   });
   expect(byTitle.get("Queued")).toMatchObject({ latestWatch: null, progress: null });

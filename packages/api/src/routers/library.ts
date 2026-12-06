@@ -28,6 +28,7 @@ interface WatchSummary {
   id: string;
   rating: number | null;
   season: number | null;
+  tags: string[];
   watchedOn: string | null;
 }
 
@@ -69,6 +70,7 @@ export const libraryRouter = {
           mediaType: watchEntries.mediaType,
           rating: watchEntries.rating,
           season: watchEntries.season,
+          tags: watchEntries.tags,
           tmdbId: watchEntries.tmdbId,
           watchedOn: watchEntries.watchedOn,
         })
@@ -120,7 +122,11 @@ export const libraryRouter = {
           latestWatch:
             summary?.latest === null || summary?.latest === undefined
               ? null
-              : { rating: summary.latest.rating, watchedOn: summary.latest.watchedOn },
+              : {
+                  rating: summary.latest.rating,
+                  tags: summary.latest.tags,
+                  watchedOn: summary.latest.watchedOn,
+                },
           progress:
             summary?.progress === null || summary?.progress === undefined
               ? null
