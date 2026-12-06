@@ -25,6 +25,7 @@
     "@reelory/ui": "workspace:*",
     "@tanstack/react-query": "^5.107.1",
     "@varlock/vite-integration": "1.5.6",
+    "glisse": "1.0.2",
     "isbot": "^5.2.3",
     "lucide-react": "catalog:",
     "motion": "^14.14.0",

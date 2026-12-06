@@ -1,4 +1,6 @@
+import "glisse/styles.css";
 import { useClerk, useUser } from "@clerk/react-router";
+import { Glass } from "glisse";
 import { ChartNoAxesColumn, Compass, House, ListVideo, Settings } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
@@ -90,6 +92,7 @@ function TabBar() {
 
   return (
     <nav aria-label={t("nav.primary")} className={styles.tabBar}>
+      <Glass aria-hidden="true" className={styles.tabGlass} variant="regular" />
       <DestinationLinks className={styles.tabLink} iconSize={20} />
     </nav>
   );

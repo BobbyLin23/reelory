@@ -203,6 +203,17 @@
   padding-left: env(safe-area-inset-left, 0px);
 }
 
+.tabBar > .tabGlass {
+  position: absolute;
+  inset: 0;
+  display: none;
+  border-radius: inherit;
+  pointer-events: none;
+  --lg-glass: color-mix(in srgb, var(--dock-surface) 84%, transparent);
+  --lg-glass-dispersion: 0;
+  --lg-rim-shine: 0.5;
+}
+
 .tabLink {
   position: relative;
   display: flex;
@@ -233,6 +244,64 @@
   border-radius: 0 0 2px 2px;
   background: var(--accent);
   transform: translateX(-50%);
+}
+
+@media (width < 900px) and (display-mode: standalone) {
+  .tabBar {
+    --dock-surface: var(--surface);
+    --dock-selection: color-mix(in srgb, var(--foreground) 9%, var(--surface));
+
+    right: calc(var(--space-4) + env(safe-area-inset-right, 0px));
+    bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
+    left: calc(var(--space-4) + env(safe-area-inset-left, 0px));
+    padding: var(--space-1);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-pill);
+    background: var(--dock-surface);
+  }
+
+  :global([data-theme="dark"]) .tabBar {
+    --dock-surface: color-mix(in srgb, var(--surface-raised) 90%, var(--foreground));
+    --dock-selection: var(--background);
+  }
+
+  .tabLink {
+    border-radius: var(--radius-pill);
+    color: var(--foreground);
+  }
+
+  .tabLink[aria-current="page"] {
+    background: var(--dock-selection);
+    color: var(--accent-strong);
+  }
+
+  .tabLink:not([aria-current="page"]) svg {
+    color: var(--text-secondary);
+  }
+
+  .tabLink[aria-current="page"]::before {
+    content: none;
+  }
+
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    .tabBar {
+      background: transparent;
+    }
+
+    .tabBar > .tabGlass {
+      display: block;
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+    .tabBar {
+      background: var(--dock-surface);
+    }
+
+    .tabBar > .tabGlass {
+      display: none;
+    }
+  }
 }
 
 @media (hover: hover) and (pointer: fine) {
