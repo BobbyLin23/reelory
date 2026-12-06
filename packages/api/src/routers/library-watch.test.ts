@@ -74,6 +74,7 @@ test("rejects unauthenticated requests to every new procedure", async () => {
     anonymous.library.list(),
     anonymous.library.overview(),
     anonymous.library.removeWant(tv),
+    anonymous.library.unwatch(tv),
     anonymous.library.setStatus({ ...tv, snapshot, status: "watching" }),
     anonymous.watch.list(tv),
     anonymous.watch.tags(),
@@ -160,6 +161,45 @@ test("removes only the caller's Want entry, sparing watches, lists, and newer st
   ).rejects.toMatchObject({ code: "CONFLICT" });
   expect(await alice.library.list(series)).toEqual([watched]);
   expect(await alice.library.list({ status: "want" })).toEqual([]);
+});
+
+test("unwatches only the caller's Watched entry and keeps every watch detail", async () => {
+  const alice = rpc("unwatch-alice");
+  const bob = rpc("unwatch-bob");
+  const film = { mediaType: "movie", tmdbId: 501 } as const;
+  const series = { mediaType: "tv", tmdbId: 502 } as const;
+
+  const watched = await alice.library.setStatus({ ...film, snapshot, status: "watched" });
+  const watch = await alice.watch.log({
+    ...film,
+    rating: 9,
+    review: "Keep this",
+    tags: ["IMAX"],
+    watchedOn: "2026-11-20",
+  });
+  const list = await alice.lists.create({ name: "Keepers" });
+  await alice.lists.addItem({ ...film, listId: list.id });
+  const bobWatched = await bob.library.setStatus({ ...film, snapshot, status: "watched" });
+  const watching = await alice.library.setStatus({ ...series, snapshot, status: "watching" });
+
+  expect(watched).toMatchObject({ status: "watched" });
+  expect(await alice.library.unwatch(film)).toEqual({ removed: true });
+  expect(await alice.library.list(film)).toEqual([]);
+  // The shelf row is gone, but the history it described is not.
+  expect(await alice.watch.list(film)).toEqual([watch]);
+  const keptList = await alice.lists.get({ id: list.id });
+  expect(keptList.items.map(({ mediaType, tmdbId }) => ({ mediaType, tmdbId }))).toEqual([film]);
+  expect(await bob.library.list(film)).toEqual([bobWatched]);
+
+  // Asking twice, or unwatching a title on another shelf, changes nothing.
+  expect(await alice.library.unwatch(film)).toEqual({ removed: false });
+  expect(await alice.library.unwatch(series)).toEqual({ removed: false });
+  expect(await alice.library.list(series)).toEqual([watching]);
+
+  // Marking it watched again restores a shelf row without duplicating the watch.
+  const rewatching = await alice.library.setStatus({ ...film, snapshot, status: "watched" });
+  expect(rewatching.id).not.toBe(watched.id);
+  expect(await alice.watch.list(film)).toEqual([watch]);
 });
 
 test("summarizes counts, the latest watch, and the furthest episode per title", async () => {

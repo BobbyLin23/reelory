@@ -1,0 +1,28 @@
+.dialogBody {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* The sheet has more height than the confirmation needs, so its actions sit at the bottom within thumb reach. */
+.sheetBody {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: flex-end;
+}
+
+.sheetActions {
+  margin-top: auto;
+}
+
+.error {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--text-sm);
+}

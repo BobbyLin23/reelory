@@ -1,5 +1,5 @@
 import { Button as GlassButton } from "glisse";
-import { Check, FolderPlus } from "lucide-react";
+import { Check, EyeOff, FolderPlus } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
@@ -10,6 +10,7 @@ import { Carousel } from "@/components/arc/carousel/carousel";
 import { ExpandableText } from "@/components/arc/expandable-text/expandable-text";
 import { Skeleton } from "@/components/arc/skeleton/skeleton";
 import { AddToListDialog } from "@/components/lists/add-to-list-dialog";
+import { UnwatchDialog } from "@/components/unwatch-dialog";
 import { useI18n } from "@/i18n/i18n";
 import type { LibraryStatus } from "@/utils/media";
 import { formatVote, seasonProgress, tmdbImageUrl } from "@/utils/media";
@@ -99,6 +100,46 @@ const TitleBackdrop = ({ url }: { url: string }) => {
   );
 };
 
+const WatchedButtons = ({
+  onLog,
+  onUnwatch,
+  variant,
+  watched,
+}: {
+  onLog: () => void;
+  onUnwatch: () => void;
+  variant: "glass" | "filled";
+  watched: boolean;
+}) => {
+  const { t } = useI18n();
+
+  return (
+    <>
+      <GlassButton
+        icon={watched ? <Check aria-hidden="true" /> : undefined}
+        size="lg"
+        type="button"
+        variant={variant}
+        onClick={onLog}
+      >
+        {t("title.watched")}
+      </GlassButton>
+      {watched ? (
+        <GlassButton
+          aria-haspopup="dialog"
+          icon={<EyeOff aria-hidden="true" />}
+          size="lg"
+          title={t("title.unwatchTitle")}
+          type="button"
+          onClick={onUnwatch}
+        >
+          {t("title.unwatch")}
+        </GlassButton>
+      ) : null}
+    </>
+  );
+};
+
 const TitleHero = ({
   backdropUrl,
   genres,
@@ -106,6 +147,7 @@ const TitleHero = ({
   onAddToList,
   onLog,
   onRemoveWant,
+  onUnwatch,
   onWant,
   overview,
   pendingStatus,
@@ -124,6 +166,7 @@ const TitleHero = ({
   onAddToList: () => void;
   onLog: () => void;
   onRemoveWant: () => void;
+  onUnwatch: () => void;
   onWant: () => void;
   overview: string;
   pendingStatus: LibraryStatus | null;
@@ -173,14 +216,12 @@ const TitleHero = ({
         <div className={styles.recording}>
           <div className={styles.actions}>
             {watchingAction}
-            <GlassButton
-              size="lg"
-              type="button"
+            <WatchedButtons
+              onLog={onLog}
+              onUnwatch={onUnwatch}
               variant={watchingAction ? "glass" : "filled"}
-              onClick={onLog}
-            >
-              {t("title.watched")}
-            </GlassButton>
+              watched={libraryStatus === "watched"}
+            />
             {wantOffered ? (
               <GlassButton
                 aria-haspopup={wantSaved ? "dialog" : undefined}
@@ -271,6 +312,7 @@ export const TitlePage = ({ mediaType, tmdbId }: TitlePageProps) => {
   const page = useTitlePage(mediaType, tmdbId);
   const [listOpen, setListOpen] = useState(false);
   const [removeWantOpen, setRemoveWantOpen] = useState(false);
+  const [unwatchOpen, setUnwatchOpen] = useState(false);
   const progress = seasonProgress(page.seasons, page.watches);
 
   if (page.detailError) {
@@ -320,6 +362,7 @@ export const TitlePage = ({ mediaType, tmdbId }: TitlePageProps) => {
             page.setLogOpen(true);
           }}
           onRemoveWant={() => setRemoveWantOpen(true)}
+          onUnwatch={() => setUnwatchOpen(true)}
           onWant={() => page.handleSaveStatus("want")}
         />
       )}
@@ -356,6 +399,13 @@ export const TitlePage = ({ mediaType, tmdbId }: TitlePageProps) => {
         title={page.title}
         tmdbId={tmdbId}
         onOpenChange={setRemoveWantOpen}
+      />
+      <UnwatchDialog
+        mediaType={mediaType}
+        open={unwatchOpen}
+        title={page.title}
+        tmdbId={tmdbId}
+        onOpenChange={setUnwatchOpen}
       />
       <LogSheet
         entry={page.editing}

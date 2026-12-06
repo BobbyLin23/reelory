@@ -384,6 +384,14 @@ const en = {
   "title.savingStatus": "Saving library status",
   "title.seasonEpisode": "Season {season}, episode {episode}",
   "title.seasons": "Seasons",
+  "title.unwatch": "Unwatch",
+  "title.unwatchCard": "Remove {title} from Watched",
+  "title.unwatchConfirm": "Remove from Watched",
+  "title.unwatchDescription":
+    "“{title}” leaves your Watched shelf and Records. Your watch history, ratings, reviews, and lists stay as they are.",
+  "title.unwatchError":
+    "We could not remove this title from Watched. Check your connection and try again.",
+  "title.unwatchTitle": "Remove from Watched?",
   "title.wantToWatch": "Want to watch",
   "title.watched": "Watched",
   "title.watching": "Watching",
@@ -757,6 +765,13 @@ const zh: Record<MessageKey, Message> = {
   "title.savingStatus": "正在保存收藏状态",
   "title.seasonEpisode": "第{season}季第{episode}集",
   "title.seasons": "季",
+  "title.unwatch": "取消已看",
+  "title.unwatchCard": "将{title}从已看中移除",
+  "title.unwatchConfirm": "从已看中移除",
+  "title.unwatchDescription":
+    "“{title}”将从已看列表和记录中移除，观看记录、评分、评论和片单都不受影响。",
+  "title.unwatchError": "无法将该作品从已看中移除，请检查网络连接后重试。",
+  "title.unwatchTitle": "从已看中移除？",
   "title.wantToWatch": "想看",
   "title.watched": "已看",
   "title.watching": "开始看",

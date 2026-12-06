@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { Search, Star } from "lucide-react";
+import { Button as GlassButton } from "glisse";
+import { EyeOff, Search, Star } from "lucide-react";
 import { useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
@@ -14,6 +15,7 @@ import type { Segment } from "@/components/arc/segmented-control/segmented-contr
 import { Skeleton } from "@/components/arc/skeleton/skeleton";
 import { StaggerItem } from "@/components/motion/stagger-item";
 import { PageIntro } from "@/components/page-intro";
+import { UnwatchDialog } from "@/components/unwatch-dialog";
 import { useI18n } from "@/i18n/i18n";
 import type { LibraryStatus, MediaType } from "@/utils/media";
 import {
@@ -183,27 +185,52 @@ const TitleMeta = ({ entry }: { entry: LibraryItem }) => {
   );
 };
 
-const PosterGrid = ({ entries }: { entries: LibraryItem[] }) => (
-  <ul className={styles.grid}>
-    {entries.map((entry, index) => (
-      <StaggerItem index={index} key={entry.id}>
-        <Link className={styles.card} to={titlePath(entry)}>
-          <Poster className={styles.cardPoster} path={entry.posterPath} size="w500" />
-          <div className={styles.cardCopy}>
-            <p className={styles.cardTitle}>{entry.title}</p>
-            <TitleMeta entry={entry} />
-            <WatchMeta watch={entry.latestWatch} />
+const PosterGrid = ({
+  entries,
+  onUnwatch,
+}: {
+  entries: LibraryItem[];
+  onUnwatch: (entry: LibraryItem) => void;
+}) => {
+  const { t } = useI18n();
+
+  return (
+    <ul className={styles.grid}>
+      {entries.map((entry, index) => (
+        <StaggerItem index={index} key={entry.id}>
+          <div className={styles.cardWrap}>
+            <Link className={styles.card} to={titlePath(entry)}>
+              <Poster className={styles.cardPoster} path={entry.posterPath} size="w500" />
+              <div className={styles.cardCopy}>
+                <p className={styles.cardTitle}>{entry.title}</p>
+                <TitleMeta entry={entry} />
+                <WatchMeta watch={entry.latestWatch} />
+              </div>
+            </Link>
+            {entry.status === "watched" ? (
+              <GlassButton
+                aria-haspopup="dialog"
+                aria-label={t("title.unwatchCard", { title: entry.title })}
+                className={styles.unwatch}
+                icon={<EyeOff aria-hidden="true" />}
+                size="sm"
+                title={t("title.unwatch")}
+                type="button"
+                onClick={() => onUnwatch(entry)}
+              />
+            ) : null}
           </div>
-        </Link>
-      </StaggerItem>
-    ))}
-  </ul>
-);
+        </StaggerItem>
+      ))}
+    </ul>
+  );
+};
 
 export const LibraryHome = () => {
   const { locale, t } = useI18n();
   const libraryQuery = useQuery(orpc.library.overview.queryOptions());
   const [searchParams, setSearchParams] = useSearchParams();
+  const [unwatchTarget, setUnwatchTarget] = useState<LibraryItem | null>(null);
   const statusParam = searchParams.get("status");
   const status: LibraryStatus = isLibraryStatus(statusParam) ? statusParam : "want";
   const counts = libraryQuery.data?.counts ?? { want: 0, watched: 0, watching: 0 };
@@ -289,11 +316,24 @@ export const LibraryHome = () => {
             {visible.length === 0 ? (
               <EmptyState {...emptyStates[status]} />
             ) : (
-              <PosterGrid entries={visible} />
+              <PosterGrid entries={visible} onUnwatch={setUnwatchTarget} />
             )}
           </section>
         </div>
       </Skeleton>
+      {unwatchTarget === null ? null : (
+        <UnwatchDialog
+          mediaType={unwatchTarget.mediaType}
+          open
+          title={unwatchTarget.title}
+          tmdbId={unwatchTarget.tmdbId}
+          onOpenChange={(open) => {
+            if (!open) {
+              setUnwatchTarget(null);
+            }
+          }}
+        />
+      )}
     </div>
   );
 };

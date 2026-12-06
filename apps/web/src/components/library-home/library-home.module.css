@@ -152,6 +152,33 @@
   text-decoration: none;
 }
 
+.cardWrap {
+  position: relative;
+  min-width: 0;
+}
+
+/* The unwatch chip floats over the poster without joining the card's link. */
+.unwatch {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-end: var(--space-2);
+  z-index: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .unwatch {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--duration-fast) var(--ease-enter);
+  }
+
+  .cardWrap:hover .unwatch,
+  .cardWrap:focus-within .unwatch {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
 .cardPoster {
   aspect-ratio: 2 / 3;
   overflow: hidden;

@@ -174,6 +174,25 @@ export const libraryRouter = {
     return { removed: removed !== undefined };
   }),
 
+  // Unwatching takes a title off the Watched shelf without touching the watch
+  // log: dates, ratings, reviews, tags, and list membership are separate rows.
+  // Only the row still in Watched is removed, so a newer status wins.
+  unwatch: protectedProcedure.input(titleKey).handler(async ({ context, input }) => {
+    const removed = await context.db
+      .delete(libraryEntries)
+      .where(
+        and(
+          eq(libraryEntries.userId, context.auth.userId),
+          eq(libraryEntries.mediaType, input.mediaType),
+          eq(libraryEntries.tmdbId, input.tmdbId),
+          eq(libraryEntries.status, "watched"),
+        ),
+      )
+      .returning({ id: libraryEntries.id })
+      .get();
+    return { removed: removed !== undefined };
+  }),
+
   // Want is a queue, so a title already marked Watched cannot go back into it.
   // The conditional conflict update skips a watched row atomically; only that
   // skip leaves this insert without a returned row.
