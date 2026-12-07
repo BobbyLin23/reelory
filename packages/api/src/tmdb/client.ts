@@ -64,6 +64,7 @@ export interface TmdbClientOptions {
   fetch?: typeof fetch | undefined;
   /** Locale for calls that do not pass their own `language` or `region` (D6). */
   locale?: TmdbLocale | undefined;
+  waitUntil?: ((task: Promise<void>) => void) | undefined;
 }
 
 type PageInput = TmdbLocaleInput & {
@@ -543,6 +544,7 @@ export const createTmdbClient = ({
   cache,
   fetch: fetchImpl = fetch,
   locale,
+  waitUntil,
 }: TmdbClientOptions) => {
   const defaultLanguage = locale?.language ?? DEFAULT_LANGUAGE;
   const defaultRegion = locale?.region ?? DEFAULT_REGION;
@@ -611,10 +613,17 @@ export const createTmdbClient = ({
     const result = map(raw);
 
     if (cache && cacheKey) {
-      try {
-        await cache.put(cacheKey, JSON.stringify(raw), { expirationTtl: ttlSeconds });
-      } catch {
-        console.warn("TMDB cache write failed; returning the upstream response");
+      const write = (async () => {
+        try {
+          await cache.put(cacheKey, JSON.stringify(raw), { expirationTtl: ttlSeconds });
+        } catch {
+          console.warn("TMDB cache write failed; returning the upstream response");
+        }
+      })();
+      if (waitUntil) {
+        waitUntil(write);
+      } else {
+        await write;
       }
     }
 

@@ -163,45 +163,27 @@ export const listsRouter = {
 
   // Every list belongs to one user. Titles stay in the order they were added, and
   // the preview repeats that order so a collage shows the first four additions.
-  overview: protectedProcedure.handler(async ({ context }) => {
-    const rows = await context.db
+  overview: protectedProcedure.handler(({ context }): Promise<ListSummary[]> =>
+    context.db
       .select({
-        itemId: listItems.id,
-        listId: lists.id,
-        mediaType: listItems.mediaType,
+        id: lists.id,
+        itemCount: sql<number>`(select count(*) from ${listItems}
+            where ${listItems.listId} = ${lists.id})`,
         name: lists.name,
-        tmdbId: listItems.tmdbId,
+        preview:
+          sql<string>`(select json_group_array(json_object('mediaType', media_type, 'tmdbId', tmdb_id))
+            from (select ${listItems.mediaType}, ${listItems.tmdbId} from ${listItems}
+              where ${listItems.listId} = ${lists.id}
+              order by ${listItems.position}, ${listItems.addedAt}, ${listItems.id}
+              limit ${PREVIEW_SIZE}))`.mapWith(
+            (value: string) => JSON.parse(value) as ListSummary["preview"],
+          ),
       })
       .from(lists)
-      .leftJoin(listItems, eq(listItems.listId, lists.id))
       .where(eq(lists.userId, context.auth.userId))
-      .orderBy(
-        desc(lists.createdAt),
-        desc(lists.id),
-        asc(listItems.position),
-        asc(listItems.addedAt),
-        asc(listItems.id),
-      );
-
-    const summaries = new Map<string, ListSummary>();
-    for (const row of rows) {
-      const summary: ListSummary = summaries.get(row.listId) ?? {
-        id: row.listId,
-        itemCount: 0,
-        name: row.name,
-        preview: [],
-      };
-      if (row.itemId !== null && row.mediaType !== null && row.tmdbId !== null) {
-        summary.itemCount += 1;
-        if (summary.preview.length < PREVIEW_SIZE) {
-          summary.preview.push({ mediaType: row.mediaType, tmdbId: row.tmdbId });
-        }
-      }
-      summaries.set(row.listId, summary);
-    }
-
-    return [...summaries.values()];
-  }),
+      .orderBy(desc(lists.createdAt), desc(lists.id))
+      .all(),
+  ),
 
   removeItem: protectedProcedure
     .input(titleKey.extend({ listId }))

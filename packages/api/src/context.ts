@@ -6,5 +6,5 @@ import type { TmdbClient } from "./tmdb/client";
 export type Context = {
   auth: Pick<SessionAuthObject, "userId"> | null;
   db: Database;
-  tmdb: TmdbClient;
+  getTmdb: () => TmdbClient | Promise<TmdbClient>;
 };

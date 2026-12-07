@@ -155,11 +155,12 @@ export const libraryRouter = {
 
     const originals = await Promise.all(
       entries.map(async (entry) => {
+        const tmdb = await context.getTmdb();
         try {
           const detail =
             entry.mediaType === "movie"
-              ? await context.tmdb.movie.detail({ id: entry.tmdbId })
-              : await context.tmdb.tv.detail({ id: entry.tmdbId });
+              ? await tmdb.movie.detail({ id: entry.tmdbId })
+              : await tmdb.tv.detail({ id: entry.tmdbId });
           const original = (
             "originalTitle" in detail ? detail.originalTitle : detail.originalName
           ).trim();

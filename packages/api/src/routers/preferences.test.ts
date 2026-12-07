@@ -74,7 +74,7 @@ const rpc = (userId: string | null): AppRouterClient =>
             { preconnect: fetch.preconnect },
           ),
         });
-        const context = { auth: userId ? { userId } : null, db, tmdb };
+        const context = { auth: userId ? { userId } : null, db, getTmdb: () => tmdb };
         const result = await handler.handle(request, { context, prefix: "/rpc" });
         return result.matched ? result.response : new Response(null, { status: 404 });
       },

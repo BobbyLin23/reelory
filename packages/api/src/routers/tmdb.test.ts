@@ -14,7 +14,11 @@ const cn = { language: "zh-CN", region: "CN" };
 const us = { language: "en-US", region: "US" };
 const id = 11;
 
-const setup = (reply: (url: URL) => object, cacheOverride?: TmdbCache) => {
+const setup = (
+  reply: (url: URL) => object,
+  cacheOverride?: TmdbCache,
+  waitUntil?: (task: Promise<void>) => void,
+) => {
   const stored = new Map<string, string>();
   const ttls = new Map<string, number>();
   const requests: URL[] = [];
@@ -41,8 +45,9 @@ const setup = (reply: (url: URL) => object, cacheOverride?: TmdbCache) => {
       },
       { preconnect: fetch.preconnect },
     ),
+    waitUntil,
   });
-  const context = { auth: null, db: {} as Context["db"], tmdb };
+  const context = { auth: null, db: {} as Context["db"], getTmdb: () => tmdb };
   const handler = new RPCHandler(appRouter);
   const link = new RPCLink({
     fetch: async (request) => {
@@ -54,6 +59,39 @@ const setup = (reply: (url: URL) => object, cacheOverride?: TmdbCache) => {
   const client: AppRouterClient = createORPCClient(link);
   return { apiKey, requests, rpc: client.tmdb, ttls };
 };
+
+test("returns a cache miss before the background write completes, then serves the cached title", async () => {
+  const gate = Promise.withResolvers<void>();
+  const tasks: Promise<void>[] = [];
+  let cached: string | null = null;
+  const { requests, rpc } = setup(
+    () => ({ id, title: "Star Wars" }),
+    {
+      get: () => Promise.resolve(cached),
+      put: async (_key, value) => {
+        await gate.promise;
+        cached = value;
+      },
+    },
+    (task) => {
+      tasks.push(task);
+    },
+  );
+
+  try {
+    const timeout = new Promise<null>((resolve) => setTimeout(resolve, 500, null));
+    const result = await Promise.race([rpc.movie.detail({ id }), timeout]);
+    expect(result?.title).toBe("Star Wars");
+    expect(cached).toBeNull();
+    expect(tasks).toHaveLength(1);
+  } finally {
+    gate.resolve();
+  }
+
+  await Promise.all(tasks);
+  expect(await rpc.movie.detail({ id })).toMatchObject({ title: "Star Wars" });
+  expect(requests).toHaveLength(1);
+});
 
 test("localizes movie titles without mixing caches or changing the default US result", async () => {
   const { apiKey, requests, rpc, ttls } = setup((url) => ({

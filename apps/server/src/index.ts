@@ -66,7 +66,7 @@ app.get("/", (c) => c.text("OK"));
 
 app.all("/rpc/*", async (c) => {
   const { matched, response } = await rpcHandler.handle(c.req.raw, {
-    context: await createContext(c.req.raw, c.env),
+    context: await createContext(c.req.raw, c.env, (task) => c.executionCtx.waitUntil(task)),
     prefix: "/rpc",
   });
   return matched ? c.newResponse(response.body, response) : c.notFound();
@@ -74,7 +74,7 @@ app.all("/rpc/*", async (c) => {
 
 app.all("/api-reference/*", async (c) => {
   const { matched, response } = await apiHandler.handle(c.req.raw, {
-    context: await createContext(c.req.raw, c.env),
+    context: await createContext(c.req.raw, c.env, (task) => c.executionCtx.waitUntil(task)),
     prefix: "/api-reference",
   });
   return matched ? c.newResponse(response.body, response) : c.notFound();

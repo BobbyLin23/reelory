@@ -52,11 +52,11 @@ afterAll(async () => {
   await miniflare.dispose();
 });
 
-const rpc = (userId: string | null, tmdbClient: Context["tmdb"] = tmdb): AppRouterClient =>
+const rpc = (userId: string | null, tmdbClient = tmdb): AppRouterClient =>
   createORPCClient(
     new RPCLink({
       fetch: async (request) => {
-        const context = { auth: userId ? { userId } : null, db, tmdb: tmdbClient };
+        const context = { auth: userId ? { userId } : null, db, getTmdb: () => tmdbClient };
         const result = await handler.handle(request, { context, prefix: "/rpc" });
         return result.matched ? result.response : new Response(null, { status: 404 });
       },
