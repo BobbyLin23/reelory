@@ -41,17 +41,12 @@ export const preferencesRouter = {
     )
     .output(preferencesOutput)
     .handler(async ({ context, input }) => {
-      const saved = await savedPreferences(context.db, context.auth.userId);
-      const values = {
-        language: input.language ?? saved?.language ?? null,
-        region: input.region ?? saved?.region ?? null,
-        updatedAt: new Date(),
-      };
+      const updatedAt = new Date();
 
       return context.db
         .insert(userPreferences)
-        .values({ ...values, userId: context.auth.userId })
-        .onConflictDoUpdate({ set: values, target: userPreferences.userId })
+        .values({ ...input, updatedAt, userId: context.auth.userId })
+        .onConflictDoUpdate({ set: { ...input, updatedAt }, target: userPreferences.userId })
         .returning({ language: userPreferences.language, region: userPreferences.region })
         .get();
     }),

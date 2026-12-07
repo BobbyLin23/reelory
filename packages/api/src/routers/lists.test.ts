@@ -182,6 +182,17 @@ test("keeps insertion order and never adds the same title twice", async () => {
   expect(remaining.items.map(({ tmdbId }) => tmdbId)).toEqual([3, 2, 4, 5, 6, 7, 8]);
 });
 
+test("gives concurrent appends distinct positions in the persisted order", async () => {
+  const client = rpc("lists-concurrent-appends");
+  const { id: listId } = await client.lists.create({ name: "Concurrent appends" });
+  const appends = await Promise.all(
+    [3, 5, 8, 13].map((tmdbId) => client.lists.addItem({ listId, mediaType: "movie", tmdbId })),
+  );
+  expect(appends).toEqual(Array.from({ length: 4 }, () => ({ added: true })));
+  const rows = await db.select().from(listItems).where(eq(listItems.listId, listId));
+  expect(rows.map(({ position }) => position).toSorted((a, b) => a - b)).toEqual([0, 1, 2, 3]);
+});
+
 test("reorders a list, keeps it after reload, and shows the new order in the preview", async () => {
   const alice = rpc("lists-reorder");
   const list = await alice.lists.create({ name: "Ranked" });

@@ -212,3 +212,20 @@ test("returns a complete, empty month with the all-time undated count", async ()
   const february = await client.stats.monthly({ month: "2028-02" });
   expect(february.days).toHaveLength(29);
 });
+
+test("keeps literal early years and the last four-digit month in range", async () => {
+  const client = rpc("stats-year-boundaries");
+  const title = { mediaType: "movie", tmdbId: 42 } as const;
+  await Promise.all([
+    client.watch.log({ ...title, watchedOn: "0080-02-29" }),
+    client.watch.log({ ...title, watchedOn: "1980-02-29" }),
+    client.watch.log({ ...title, watchedOn: "9999-11-30" }),
+    client.watch.log({ ...title, watchedOn: "9999-12-31" }),
+  ]);
+
+  const early = await client.stats.monthly({ month: "0080-02" });
+  expect(early.days).toHaveLength(29);
+  expect(busyDays(early.days)).toEqual([["0080-02-29", 1]]);
+  const last = await client.stats.monthly({ month: "9999-12" });
+  expect(busyDays(last.days)).toEqual([["9999-12-31", 1]]);
+});

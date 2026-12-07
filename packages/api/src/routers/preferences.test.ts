@@ -119,6 +119,15 @@ test("saves each preference on its own without clearing the other", async () => 
   expect(await client.preferences.get()).toEqual({ language: "en", region: "GB" });
 });
 
+test("preserves both partial preferences when saved concurrently", async () => {
+  const client = rpc("preferences-concurrent");
+  await Promise.all([
+    client.preferences.set({ language: "zh-TW" }),
+    client.preferences.set({ region: "GB" }),
+  ]);
+  expect(await client.preferences.get()).toEqual({ language: "zh-TW", region: "GB" });
+});
+
 test("rejects codes TMDB cannot serve", async () => {
   const client = rpc("preferences-dave");
   for (const result of await Promise.allSettled([

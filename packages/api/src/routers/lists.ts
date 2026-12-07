@@ -36,49 +36,22 @@ const requireOwnedList = async (db: Context["db"], userId: string, id: string) =
   return list;
 };
 
-const afterLastPosition = async (db: Context["db"], listIdValue: string) => {
-  const last = await db
-    .select({ position: sql<number | null>`max(${listItems.position})` })
-    .from(listItems)
-    .where(eq(listItems.listId, listIdValue))
-    .get();
-  return (last?.position ?? -1) + 1;
-};
-
 export const listsRouter = {
   addItem: protectedProcedure
     .input(titleKey.extend({ listId }))
     .handler(async ({ context, input }) => {
       const list = await requireOwnedList(context.db, context.auth.userId, input.listId);
-      const existing = await context.db
-        .select({ id: listItems.id })
-        .from(listItems)
-        .where(
-          and(
-            eq(listItems.listId, list.id),
-            eq(listItems.tmdbId, input.tmdbId),
-            eq(listItems.mediaType, input.mediaType),
-          ),
-        )
-        .get();
-      if (existing) {
-        return { added: false };
-      }
+      // Computing the position inside the insert serializes concurrent appends.
+      const inserted = await context.db.get<{ id: string }>(sql`
+        insert into ${listItems} (id, list_id, media_type, tmdb_id, added_at, position)
+        select ${crypto.randomUUID()}, id, ${input.mediaType}, ${input.tmdbId}, ${Date.now()},
+          (select coalesce(max(position), -1) + 1 from ${listItems} where list_id = ${list.id})
+        from ${lists} where ${ownedList(context.auth.userId, list.id)}
+        on conflict (list_id, tmdb_id, media_type) do nothing
+        returning id
+      `);
 
-      const inserted = await context.db
-        .insert(listItems)
-        .values({
-          listId: list.id,
-          mediaType: input.mediaType,
-          position: await afterLastPosition(context.db, list.id),
-          tmdbId: input.tmdbId,
-        })
-        .onConflictDoNothing({
-          target: [listItems.listId, listItems.tmdbId, listItems.mediaType],
-        })
-        .returning({ id: listItems.id });
-
-      return { added: inserted.length > 0 };
+      return { added: inserted !== undefined };
     }),
 
   create: protectedProcedure
@@ -225,36 +198,31 @@ export const listsRouter = {
     .input(z.object({ id: listId, itemIds: z.array(z.uuid()).min(1) }))
     .handler(async ({ context, input }) => {
       const list = await requireOwnedList(context.db, context.auth.userId, input.id);
-      const current = await context.db
-        .select({ id: listItems.id })
-        .from(listItems)
-        .where(eq(listItems.listId, list.id));
-      const currentIds = new Set(current.map((row) => row.id));
       const givenIds = new Set(input.itemIds);
-      const matchesList =
-        givenIds.size === input.itemIds.length &&
-        givenIds.size === currentIds.size &&
-        [...givenIds].every((id) => currentIds.has(id));
-      if (!matchesList) {
+      if (givenIds.size !== input.itemIds.length) {
         throw new ORPCError("BAD_REQUEST", {
           message: "The list changed. Reload it and try again.",
         });
       }
 
-      const [firstId, ...restIds] = input.itemIds;
-      if (firstId === undefined) {
-        throw new ORPCError("BAD_REQUEST", { message: "Choose an order for this list." });
+      // Equal cardinality plus no missing ID proves this is a permutation of the
+      // current list. Check both against the same snapshot that applies the order.
+      const reordered = await context.db.all<{ id: string }>(sql`
+        with desired as (select key as position, value as id from json_each(${JSON.stringify(input.itemIds)})),
+        current as materialized (select id from ${listItems} where list_id = ${list.id})
+        update ${listItems}
+        set position = desired.position
+        from desired
+        where ${listItems.listId} = ${list.id} and ${listItems.id} = desired.id
+          and (select count(*) from current) = ${givenIds.size}
+          and not exists (select id from desired except select id from current)
+        returning id
+      `);
+      if (reordered.length === 0) {
+        throw new ORPCError("BAD_REQUEST", {
+          message: "The list changed. Reload it and try again.",
+        });
       }
-      const positionOf = (itemId: string, position: number) =>
-        context.db
-          .update(listItems)
-          .set({ position })
-          .where(and(eq(listItems.id, itemId), eq(listItems.listId, list.id)));
-      await context.db.batch([
-        positionOf(firstId, 0),
-        ...restIds.map((itemId, index) => positionOf(itemId, index + 1)),
-      ]);
-
-      return { reordered: input.itemIds.length };
+      return { reordered: reordered.length };
     }),
 };

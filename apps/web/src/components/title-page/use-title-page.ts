@@ -98,12 +98,15 @@ const useTitleActions = ({
         status,
         tmdbId,
       });
-      await queryClient.invalidateQueries({ queryKey: orpc.library.list.key() });
       // Records and its sidebar counts read the overview, so a status change
       // refreshes that cache along with this title's entry. Lists read the
       // watched shelf too, so their cards gain or lose the sign at once.
-      await queryClient.invalidateQueries({ queryKey: orpc.library.overview.key() });
-      await queryClient.invalidateQueries({ queryKey: orpc.lists.get.key() });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: orpc.library.list.key() }),
+        queryClient.invalidateQueries({ queryKey: orpc.library.overview.key() }),
+        queryClient.invalidateQueries({ queryKey: orpc.lists.get.key() }),
+        queryClient.invalidateQueries({ queryKey: orpc.stats.monthly.key() }),
+      ]);
       saved = true;
     } catch (error) {
       setStatusError(
@@ -119,7 +122,12 @@ const useTitleActions = ({
 
   const handleDeleteLog = async (id: string) => {
     await deleteWatch.mutateAsync({ id });
-    await queryClient.invalidateQueries({ queryKey: orpc.watch.list.key() });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: orpc.watch.list.key() }),
+      queryClient.invalidateQueries({ queryKey: orpc.watch.tags.key() }),
+      queryClient.invalidateQueries({ queryKey: orpc.library.overview.key() }),
+      queryClient.invalidateQueries({ queryKey: orpc.stats.monthly.key() }),
+    ]);
   };
 
   return { handleDeleteLog, handleSaveStatus, pendingStatus, statusError };

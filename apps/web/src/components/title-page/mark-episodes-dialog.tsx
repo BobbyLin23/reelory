@@ -70,6 +70,7 @@ const MarkEpisodesForm = ({
     onSettled: async (_data, error) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: orpc.library.overview.key() }),
+        queryClient.invalidateQueries({ queryKey: orpc.stats.monthly.key() }),
         queryClient.invalidateQueries({
           queryKey: orpc.watch.list.key({ input: { mediaType: "tv", tmdbId } }),
         }),

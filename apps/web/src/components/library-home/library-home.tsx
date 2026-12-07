@@ -396,6 +396,8 @@ export const LibraryHome = () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: orpc.library.overview.key() }),
       queryClient.invalidateQueries({ queryKey: orpc.library.list.key() }),
+      queryClient.invalidateQueries({ queryKey: orpc.lists.get.key() }),
+      queryClient.invalidateQueries({ queryKey: orpc.stats.monthly.key() }),
     ]);
   };
 

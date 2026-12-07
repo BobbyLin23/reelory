@@ -1,5 +1,5 @@
 import { libraryEntries, watchEntries } from "@reelory/db/schema";
-import { and, count, eq, gte, isNull, lt } from "drizzle-orm";
+import { and, between, count, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 
 import { protectedProcedure } from "../index";
@@ -11,17 +11,18 @@ const month = z
 const monthBounds = (value: string) => {
   const year = Number(value.slice(0, 4));
   const monthIndex = Number(value.slice(5, 7)) - 1;
-  const start = new Date(Date.UTC(year, monthIndex, 1));
-  const end = new Date(Date.UTC(year, monthIndex + 1, 1));
-  const dayCount = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+  // setUTCFullYear treats years 0–99 literally, unlike Date.UTC.
+  const lastDay = new Date(0);
+  lastDay.setUTCFullYear(year, monthIndex + 1, 0);
+  const dayCount = lastDay.getUTCDate();
 
   return {
     days: Array.from({ length: dayCount }, (_, index) => {
       const day = String(index + 1).padStart(2, "0");
       return { day: `${value}-${day}`, watches: 0 };
     }),
-    end: end.toISOString().slice(0, 10),
-    start: start.toISOString().slice(0, 10),
+    end: `${value}-${dayCount}`,
+    start: `${value}-01`,
   };
 };
 
@@ -45,8 +46,7 @@ export const statsRouter = {
         .where(
           and(
             eq(watchEntries.userId, context.auth.userId),
-            gte(watchEntries.watchedOn, start),
-            lt(watchEntries.watchedOn, end),
+            between(watchEntries.watchedOn, start, end),
           ),
         ),
       context.db

@@ -171,6 +171,39 @@ test("fills missing original titles once without reordering saved entries", asyn
   expect(await actor.library.backfillOriginalTitles()).toEqual({ remaining: 0, updated: 0 });
 });
 
+test("does not let a slow backfill overwrite a newer saved original title", async () => {
+  const userId = "backfill-race";
+  const lookupStarted = Promise.withResolvers<void>();
+  const lookupResult = Promise.withResolvers<Response>();
+  const actor = rpc(
+    userId,
+    createTmdbClient({
+      apiKey: "test",
+      fetch: Object.assign(
+        () => {
+          lookupStarted.resolve();
+          return lookupResult.promise;
+        },
+        { preconnect: fetch.preconnect },
+      ),
+    }),
+  );
+  await actor.library.setStatus({
+    ...movie,
+    snapshot: { ...snapshot, originalTitle: null },
+    status: "want",
+  });
+  const backfill = actor.library.backfillOriginalTitles();
+  await lookupStarted.promise;
+  await actor.library.setStatus({ ...movie, snapshot, status: "watched" });
+  lookupResult.resolve(Response.json({ id: movie.tmdbId, original_title: "Older metadata" }));
+
+  expect(await backfill).toEqual({ remaining: 0, updated: 0 });
+  expect(await actor.library.list(movie)).toMatchObject([
+    { originalTitle: snapshot.originalTitle },
+  ]);
+});
+
 test("removes only the caller's Want entry, sparing watches, lists, and newer statuses", async () => {
   const alice = rpc("remove-want-alice");
   const bob = rpc("remove-want-bob");
@@ -519,6 +552,24 @@ test("marks every missing episode through a target in one request", async () => 
   );
   expect(await bob.watch.list(series)).toHaveLength(1);
   expect(await alice.watch.list(series)).toHaveLength(6);
+});
+
+test("inserts overlapping concurrent bulk marks once, without blocking manual rewatches", async () => {
+  const client = rpc("concurrent-bulk-marks");
+  const series = { mediaType: "tv", tmdbId: 81 } as const;
+  const episodes = Array.from({ length: 500 }, (_, index) => ({ episode: index + 1, season: 2 }));
+  const [full, overlapping] = await Promise.all([
+    client.watch.markThrough({ ...series, episodes }),
+    client.watch.markThrough({ ...series, episodes: episodes.slice(250) }),
+  ]);
+  expect(full.created + overlapping.created).toBe(500);
+  expect(full.skipped + overlapping.skipped).toBe(250);
+  const watches = await client.watch.list(series);
+  expect(watches.map(({ episode, season }) => `${season}:${episode}`).toSorted()).toEqual(
+    episodes.map(({ episode, season }) => `${season}:${episode}`).toSorted(),
+  );
+  await client.watch.log({ ...series, episode: 500, season: 2 });
+  expect(await client.watch.list(series)).toHaveLength(501);
 });
 
 test("rejects invalid status, watch dates, ratings, and inconsistent episode fields", async () => {

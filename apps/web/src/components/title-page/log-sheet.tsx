@@ -153,6 +153,7 @@ const LogForm = ({
         queryClient.invalidateQueries({ queryKey: orpc.library.overview.key() }),
         queryClient.invalidateQueries({ queryKey: orpc.watch.list.key() }),
         queryClient.invalidateQueries({ queryKey: orpc.watch.tags.key() }),
+        queryClient.invalidateQueries({ queryKey: orpc.stats.monthly.key() }),
       ]);
       await onSaved(saved);
       onOpenChange(false);

@@ -179,12 +179,19 @@ export const libraryRouter = {
         .update(libraryEntries)
         .set({ originalTitle: update.originalTitle })
         .where(
-          and(eq(libraryEntries.userId, context.auth.userId), eq(libraryEntries.id, update.id)),
-        ),
+          and(
+            eq(libraryEntries.userId, context.auth.userId),
+            eq(libraryEntries.id, update.id),
+            isNull(libraryEntries.originalTitle),
+          ),
+        )
+        .returning({ id: libraryEntries.id }),
     );
     const [firstStatement, ...restStatements] = statements;
+    let updated = 0;
     if (firstStatement !== undefined) {
-      await context.db.batch([firstStatement, ...restStatements]);
+      const results = await context.db.batch([firstStatement, ...restStatements]);
+      updated = results.reduce((total, rows) => total + rows.length, 0);
     }
 
     const remaining = await context.db
@@ -194,7 +201,7 @@ export const libraryRouter = {
         and(eq(libraryEntries.userId, context.auth.userId), isNull(libraryEntries.originalTitle)),
       )
       .get();
-    return { remaining: remaining?.total ?? 0, updated: updates.length };
+    return { remaining: remaining?.total ?? 0, updated };
   }),
 
   list: protectedProcedure

@@ -58,6 +58,7 @@ export const RemoveWantDialog = ({
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: orpc.library.list.key() }),
         queryClient.invalidateQueries({ queryKey: orpc.library.overview.key() }),
+        queryClient.invalidateQueries({ queryKey: orpc.stats.monthly.key() }),
       ]);
       close(false);
     } catch {

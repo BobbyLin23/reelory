@@ -1,6 +1,6 @@
 import { ORPCError } from "@orpc/server";
 import { VIEWING_METHODS, VIEWING_PROVIDERS, watchEntries } from "@reelory/db/schema";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { protectedProcedure } from "../index";
@@ -34,9 +34,6 @@ const ownedWatch = (id: string, userId: string) =>
 
 const episodeKey = ({ episode, season }: { episode: number; season: number }) =>
   `${season}:${episode}`;
-
-/** D1 accepts 100 bound parameters per statement, so a full season fills in small inserts. */
-const ROWS_PER_INSERT = 10;
 
 const MAX_EPISODES_PER_REQUEST = 500;
 
@@ -135,47 +132,34 @@ export const watchRouter = {
         }),
     )
     .handler(async ({ context, input }) => {
-      const existing = await context.db
-        .select({ episode: watchEntries.episode, season: watchEntries.season })
-        .from(watchEntries)
-        .where(
-          and(
-            eq(watchEntries.userId, context.auth.userId),
-            eq(watchEntries.tmdbId, input.tmdbId),
-            eq(watchEntries.mediaType, input.mediaType),
-          ),
-        );
-      const recorded = new Set(
-        existing.flatMap(({ episode, season }) =>
-          season === null || episode === null ? [] : [episodeKey({ episode, season })],
-        ),
-      );
       const requested = new Map(
         input.episodes.map((episode) => [episodeKey(episode), episode] as const),
       );
-      const missing = [...requested.values()].filter(
-        (episode) => !recorded.has(episodeKey(episode)),
-      );
-
-      let created = 0;
-      for (let index = 0; index < missing.length; index += ROWS_PER_INSERT) {
-        const rows = await context.db
-          .insert(watchEntries)
-          .values(
-            missing.slice(index, index + ROWS_PER_INSERT).map(({ episode, season }) => ({
-              episode,
-              mediaType: input.mediaType,
-              season,
-              tmdbId: input.tmdbId,
-              userId: context.auth.userId,
-              watchedOn: input.watchedOn ?? null,
-            })),
-          )
-          .returning({ id: watchEntries.id });
-        created += rows.length;
-      }
-
-      return { created, skipped: requested.size - created };
+      const rows = [...requested.values()].map(({ episode, season }) => ({
+        episode,
+        id: crypto.randomUUID(),
+        season,
+      }));
+      // Bind the episode set once to stay under D1's parameter limit. Check and
+      // insert in one statement without imposing uniqueness on manual rewatches.
+      const created = await context.db.all<{ id: string }>(sql`
+        with requested as (
+          select value ->> '$.id' as id, value ->> '$.episode' as episode, value ->> '$.season' as season
+          from json_each(${JSON.stringify(rows)})
+        )
+        insert into ${watchEntries} (id, episode, season, media_type, tmdb_id, user_id, watched_on, created_at)
+        select requested.id, requested.episode, requested.season, ${input.mediaType}, ${input.tmdbId},
+          ${context.auth.userId}, ${input.watchedOn ?? null}, ${Date.now()}
+        from requested
+        where not exists (
+          select 1 from ${watchEntries}
+          where ${watchEntries.userId} = ${context.auth.userId} and ${watchEntries.tmdbId} = ${input.tmdbId}
+            and ${watchEntries.mediaType} = ${input.mediaType} and ${watchEntries.season} = requested.season
+            and ${watchEntries.episode} = requested.episode
+        )
+        returning id
+      `);
+      return { created: created.length, skipped: requested.size - created.length };
     }),
 
   update: protectedProcedure
