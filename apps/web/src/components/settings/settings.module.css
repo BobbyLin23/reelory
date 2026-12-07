@@ -1,0 +1,166 @@
+.groups {
+  display: grid;
+  max-width: 60rem;
+  gap: var(--space-8);
+  margin-block-start: var(--space-8);
+}
+
+@media (width >= 900px) {
+  .groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+.group {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-5);
+  padding: clamp(var(--space-4), 3vw, var(--space-6));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.groupHeading {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 500;
+}
+
+.section {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-2);
+}
+
+.section + .section {
+  padding-block-start: var(--space-5);
+  border-block-start: 1px solid var(--border);
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 500;
+}
+
+.description {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.controls {
+  display: flex;
+  margin-block-start: var(--space-1);
+  --lg-control-size: 44px;
+}
+
+.status {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.rowBlock + .rowBlock {
+  border-block-start: 1px solid var(--border);
+}
+
+.row {
+  display: flex;
+  width: 100%;
+  min-height: 54px;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-weight: 500;
+  text-align: start;
+  cursor: pointer;
+}
+
+.row svg {
+  flex: none;
+}
+
+@media (hover: hover) {
+  .row:hover:not(:disabled) {
+    background: var(--surface-muted);
+  }
+}
+
+.row:active:not(:disabled) {
+  background: var(--surface-muted);
+}
+
+.row:disabled {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.rowValue {
+  margin-inline-start: auto;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  text-align: end;
+}
+
+.chevron {
+  margin-inline-start: auto;
+  color: var(--text-muted);
+}
+
+.rowValue + .chevron {
+  margin-inline-start: 0;
+}
+
+.rowNote {
+  margin: 0 0 var(--space-3);
+  padding-inline-start: calc(21px + var(--space-4));
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.sheet {
+  --lg-sheet-inset: max(8px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+}
+
+.sheetContent {
+  display: grid;
+  gap: var(--space-3);
+  padding-block-end: var(--space-4);
+}
+
+.sheetContent select {
+  /* Glisse already draws focus around the entire select. */
+  --focus-outline: transparent;
+}
+
+@media (width < 900px) {
+  .intro p {
+    display: none;
+  }
+
+  .groups {
+    gap: var(--space-6);
+    margin-block-start: var(--space-6);
+  }
+
+  .group {
+    gap: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .groupHeading {
+    padding-inline: var(--space-1);
+    color: var(--text-secondary);
+    font-size: var(--text-sm);
+  }
+}

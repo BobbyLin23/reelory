@@ -2,17 +2,20 @@
 
 import type { TmdbLocale } from "@reelory/api/tmdb/locale";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Button, Select } from "glisse";
+import { Globe } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 
 import { Alert } from "@/components/arc/alert/alert";
-import { Button } from "@/components/arc/button/button";
-import { Select } from "@/components/arc/select/select";
 import { Skeleton } from "@/components/arc/skeleton/skeleton";
 import { useI18n } from "@/i18n/i18n";
 import { orpc } from "@/utils/orpc";
 
+import { SettingsPicker } from "./settings-picker";
+
 import styles from "./locale-preferences.module.css";
+import groupStyles from "./settings.module.css";
 
 interface Option {
   label: string;
@@ -90,7 +93,13 @@ const withCurrent = (options: Option[], value: string, fallbackLabel: string): O
     ? options
     : [...options, { label: fallbackLabel, value }];
 
-export function LocalePreferences({ defaultLocale }: { defaultLocale: TmdbLocale }) {
+export const LocalePreferences = ({
+  compact,
+  defaultLocale,
+}: {
+  compact: boolean;
+  defaultLocale: TmdbLocale;
+}) => {
   const { locale, t } = useI18n();
   const id = useId();
   const queryClient = useQueryClient();
@@ -135,42 +144,50 @@ export function LocalePreferences({ defaultLocale }: { defaultLocale: TmdbLocale
   };
 
   return (
-    <section aria-labelledby={`${id}-heading`} className={styles.section}>
-      <h2 className={styles.heading} id={`${id}-heading`}>
-        {t("settings.metadataTitle")}
-      </h2>
-
+    <SettingsPicker compact={compact} icon={Globe} title={t("settings.metadataTitle")}>
       <Skeleton label={t("settings.loading")} lines={2} loading={preferences.isPending}>
         {preferences.isError ? (
           <Alert title={t("settings.loadError")} tone="danger">
-            <Button onClick={() => preferences.refetch()} size="sm" variant="secondary">
+            <Button onClick={() => preferences.refetch()} type="button">
               {t("common.tryAgain")}
             </Button>
           </Alert>
         ) : (
           <form className={styles.form} onSubmit={submit}>
-            <Select
-              description={t("settings.metadataDescription")}
-              label={t("settings.metadataLabel")}
-              onValueChange={(language) => change({ language })}
-              options={withCurrent(
-                languages,
-                current.language,
-                languageNames.of(current.language.split("-")[0] ?? "") ?? current.language,
-              )}
-              value={current.language}
-            />
-            <Select
-              description={t("settings.regionDescription")}
-              label={t("settings.regionLabel")}
-              onValueChange={(region) => change({ region })}
-              options={withCurrent(
-                regionOptions,
-                current.region,
-                regionNames.of(current.region) ?? current.region,
-              )}
-              value={current.region}
-            />
+            <div className={groupStyles.section}>
+              <label htmlFor={`${id}-language`}>{t("settings.metadataLabel")}</label>
+              <p className={groupStyles.description} id={`${id}-language-help`}>
+                {t("settings.metadataDescription")}
+              </p>
+              <Select
+                aria-describedby={`${id}-language-help`}
+                id={`${id}-language`}
+                items={withCurrent(
+                  languages,
+                  current.language,
+                  languageNames.of(current.language.split("-")[0] ?? "") ?? current.language,
+                )}
+                onValueChange={(language) => change({ language })}
+                value={current.language}
+              />
+            </div>
+            <div className={groupStyles.section}>
+              <label htmlFor={`${id}-region`}>{t("settings.regionLabel")}</label>
+              <p className={groupStyles.description} id={`${id}-region-help`}>
+                {t("settings.regionDescription")}
+              </p>
+              <Select
+                aria-describedby={`${id}-region-help`}
+                id={`${id}-region`}
+                items={withCurrent(
+                  regionOptions,
+                  current.region,
+                  regionNames.of(current.region) ?? current.region,
+                )}
+                onValueChange={(region) => change({ region })}
+                value={current.region}
+              />
+            </div>
 
             {save.isError ? (
               <Alert title={t("settings.saveError")} tone="danger">
@@ -179,13 +196,13 @@ export function LocalePreferences({ defaultLocale }: { defaultLocale: TmdbLocale
             ) : null}
 
             <div className={styles.actions}>
-              <Button disabled={!dirty} loading={save.isPending} type="submit">
+              <Button disabled={!dirty} loading={save.isPending} type="submit" variant="filled">
                 {saved && !dirty ? t("common.saved") : t("common.saveChanges")}
               </Button>
             </div>
           </form>
         )}
       </Skeleton>
-    </section>
+    </SettingsPicker>
   );
-}
+};
