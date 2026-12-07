@@ -1,12 +1,12 @@
 import type { Locale } from "./locale";
 
 /** A message with English's singular and plural forms; Chinese uses `other`. */
-export interface PluralMessage {
+interface PluralMessage {
   one: string;
   other: string;
 }
 
-export type Message = string | PluralMessage;
+type Message = string | PluralMessage;
 
 export type MessageParams = Record<string, number | string>;
 
@@ -33,11 +33,9 @@ const en = {
   "addToList.removeError":
     "We could not remove this title from that list. Check your connection and try again.",
   "addToList.title": "Add to list",
-  "arc.bar.explore": "explore by",
   "arc.bar.highest": "Highest",
   "arc.bar.lowest": "Lowest",
   "arc.bar.noData": "No data",
-  "arc.calendar.navigation": "Calendar navigation",
   "arc.calendar.nextMonth": "Next month",
   "arc.calendar.previousMonth": "Previous month",
   "arc.calendar.today": "Today",
@@ -51,7 +49,6 @@ const en = {
   "arc.carousel.slides": "Slides",
   "arc.date.calendar": "{label} calendar",
   "arc.date.chooseDay": "Choose a day",
-  "arc.date.placeholder": "Select a date",
   "arc.date.selected": "Selected {date}",
   "arc.dialog.close": "Close dialog",
   "arc.inline.activate": "Activate to edit.",
@@ -68,12 +65,6 @@ const en = {
   "arc.rating.spoken": "{value} of {max} stars",
   "arc.rating.value": "{value} out of {max}",
   "arc.search.clear": "Clear search",
-  "arc.user.dark": "Dark",
-  "arc.user.light": "Light",
-  "arc.user.signOut": "Sign out",
-  "arc.user.signingOut": "Signing out",
-  "arc.user.system": "System",
-  "arc.user.theme": "Theme",
   "auth.signInDescription": "Continue to your lists, stats, and saved films.",
   "auth.signInTitle": "Sign in",
   "auth.signUpDescription": "Keep your lists, stats, and saved films in one place.",
@@ -87,7 +78,6 @@ const en = {
   "common.done": "Done",
   "common.errorLabel": "Couldn’t finish",
   "common.film": "Film",
-  "common.loading": "Loading content",
   "common.noYear": "No year",
   "common.person": "Person",
   "common.readMore": "Read more",
@@ -103,7 +93,6 @@ const en = {
   "count.matches": { one: "1 match", other: "{count} matches" },
   "count.noTitles": "No titles yet",
   "count.ofTitles": "of {count} titles",
-  "count.seasons": { one: "1 season", other: "{count} seasons" },
   "count.titles": { one: "1 title", other: "{count} titles" },
   "count.titlesFound": { one: "1 title found", other: "{count} titles found" },
   "dashboard.description": "A private summary of your account and viewing history.",
@@ -235,7 +224,6 @@ const en = {
   "menu.system": "System",
   "menu.theme": "Theme",
   "nav.account": "Account",
-  "nav.accountMenu": "Account menu, {name}",
   "nav.accountMenuLabel": "Account menu",
   "nav.back": "Back",
   "nav.brandHome": "Reelory home",
@@ -366,7 +354,6 @@ const en = {
   "status.want": "Want",
   "status.watched": "Watched",
   "status.watching": "Watching",
-  "theme.switch": "Switch theme",
   "theme.switchToDark": "Switch to dark mode",
   "theme.switchToLight": "Switch to light mode",
   "title.addToList": "Add to list",
@@ -439,11 +426,9 @@ const zh: Record<MessageKey, Message> = {
   "addToList.newList": "新建片单",
   "addToList.removeError": "无法将该作品从片单中移除，请检查网络连接后重试。",
   "addToList.title": "加入片单",
-  "arc.bar.explore": "按",
   "arc.bar.highest": "最高",
   "arc.bar.lowest": "最低",
   "arc.bar.noData": "暂无数据",
-  "arc.calendar.navigation": "日历导航",
   "arc.calendar.nextMonth": "下个月",
   "arc.calendar.previousMonth": "上个月",
   "arc.calendar.today": "今天",
@@ -457,7 +442,6 @@ const zh: Record<MessageKey, Message> = {
   "arc.carousel.slides": "幻灯片",
   "arc.date.calendar": "{label}日历",
   "arc.date.chooseDay": "选择日期",
-  "arc.date.placeholder": "选择日期",
   "arc.date.selected": "已选择 {date}",
   "arc.dialog.close": "关闭对话框",
   "arc.inline.activate": "激活后可编辑。",
@@ -474,12 +458,6 @@ const zh: Record<MessageKey, Message> = {
   "arc.rating.spoken": "{max} 星中的 {value} 星",
   "arc.rating.value": "{value} / {max}",
   "arc.search.clear": "清除搜索",
-  "arc.user.dark": "深色",
-  "arc.user.light": "浅色",
-  "arc.user.signOut": "退出登录",
-  "arc.user.signingOut": "正在退出",
-  "arc.user.system": "跟随系统",
-  "arc.user.theme": "主题",
   "auth.signInDescription": "继续查看你的片单、统计和收藏。",
   "auth.signInTitle": "登录",
   "auth.signUpDescription": "将你的片单、统计和收藏集中管理。",
@@ -493,7 +471,6 @@ const zh: Record<MessageKey, Message> = {
   "common.done": "完成",
   "common.errorLabel": "未能完成",
   "common.film": "电影",
-  "common.loading": "正在加载内容",
   "common.noYear": "年份未知",
   "common.person": "人物",
   "common.readMore": "展开",
@@ -509,7 +486,6 @@ const zh: Record<MessageKey, Message> = {
   "count.matches": { one: "1 个匹配", other: "{count} 个匹配" },
   "count.noTitles": "还没有作品",
   "count.ofTitles": "共 {count} 部",
-  "count.seasons": { one: "1 季", other: "{count} 季" },
   "count.titles": { one: "1 部作品", other: "{count} 部作品" },
   "count.titlesFound": { one: "找到 1 部作品", other: "找到 {count} 部作品" },
   "dashboard.description": "你的账户与观看历史的私密摘要。",
@@ -639,7 +615,6 @@ const zh: Record<MessageKey, Message> = {
   "menu.system": "跟随系统",
   "menu.theme": "主题",
   "nav.account": "账户",
-  "nav.accountMenu": "账户菜单，{name}",
   "nav.accountMenuLabel": "账户菜单",
   "nav.back": "返回",
   "nav.brandHome": "Reelory 首页",
@@ -766,7 +741,6 @@ const zh: Record<MessageKey, Message> = {
   "status.want": "想看",
   "status.watched": "看过",
   "status.watching": "在看",
-  "theme.switch": "切换主题",
   "theme.switchToDark": "切换到深色模式",
   "theme.switchToLight": "切换到浅色模式",
   "title.addToList": "加入片单",
@@ -813,7 +787,7 @@ const zh: Record<MessageKey, Message> = {
   "title.yourWatches": "你的观看记录",
 };
 
-export const messages: Record<Locale, Record<MessageKey, Message>> = {
+const messages: Record<Locale, Record<MessageKey, Message>> = {
   en,
   "zh-CN": zh,
 };

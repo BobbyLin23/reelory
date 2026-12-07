@@ -1,12 +1,12 @@
 /** The interface languages the site offers. Chinese means Simplified Chinese. */
-export const LOCALES = ["en", "zh-CN"] as const;
+const LOCALES = ["en", "zh-CN"] as const;
 
 export type Locale = (typeof LOCALES)[number];
 
 export const DEFAULT_LOCALE: Locale = "en";
 
 /** Persisted separately from the TMDB metadata language, which lives in user preferences. */
-export const LOCALE_COOKIE = "reelory-locale";
+const LOCALE_COOKIE = "reelory-locale";
 
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 

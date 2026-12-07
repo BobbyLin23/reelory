@@ -56,7 +56,7 @@ export function createQueryClient() {
   return cache;
 }
 
-export const link = new RPCLink({
+const link = new RPCLink({
   headers: async () => {
     const token = await getClerkAuthToken();
     return token ? { Authorization: `Bearer ${token}` } : {};

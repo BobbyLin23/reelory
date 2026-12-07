@@ -687,6 +687,4 @@ function Sheet({
   );
 }
 
-export const BottomSheetClose = DialogPrimitive.Close;
-
 export default BottomSheet;

@@ -113,7 +113,7 @@ export interface SeasonSummary {
 }
 
 /** TMDB season summaries without specials (season 0) or announced empty seasons, in order. */
-export const regularSeasons = <T extends SeasonSummary>(seasons: readonly T[]): T[] =>
+const regularSeasons = <T extends SeasonSummary>(seasons: readonly T[]): T[] =>
   seasons
     .filter((season) => season.seasonNumber >= 1 && season.episodeCount > 0)
     .toSorted((left, right) => left.seasonNumber - right.seasonNumber);

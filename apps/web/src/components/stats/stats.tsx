@@ -17,7 +17,7 @@ import { orpc } from "@/utils/orpc";
 
 import styles from "./stats.module.css";
 
-export interface MonthlyStats {
+interface MonthlyStats {
   days: { day: string; watches: number }[];
   films: number;
   genres: { genre: string; titles: number }[];
@@ -262,7 +262,7 @@ const StatsContent = ({ data }: { data: MonthlyStats }) => {
   );
 };
 
-export const MonthlyStatsView = ({
+const MonthlyStatsView = ({
   latestMonth,
   month,
   onMonthChange,
