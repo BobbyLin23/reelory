@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "glisse";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   animate,
@@ -511,10 +512,10 @@ export function Calendar({
         </span>
         <div className={styles.navigation}>
           {showToday && (
-            <button
+            <Button
+              disabled={todayIdle}
+              size="sm"
               type="button"
-              className={styles.todayButton}
-              aria-disabled={todayIdle || undefined}
               aria-label={
                 today
                   ? labels.todayFull.replaceAll(
@@ -526,39 +527,37 @@ export function Calendar({
               onClick={goToToday}
             >
               {labels.today}
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
-            className={styles.navButton}
+          <Button
             aria-label={labels.previousMonth}
-            aria-disabled={previousDisabled || undefined}
+            disabled={previousDisabled}
+            icon={<ChevronLeft aria-hidden="true" />}
+            size="sm"
+            type="button"
             onClick={() => {
-              if (!previousDisabled && previousMonth) {
+              if (previousMonth) {
                 changeMonth(previousMonth);
               }
             }}
-          >
-            <ChevronLeft size={16} strokeWidth={1.75} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className={styles.navButton}
+          />
+          <Button
             aria-label={labels.nextMonth}
-            aria-disabled={nextDisabled || undefined}
+            disabled={nextDisabled}
+            icon={<ChevronRight aria-hidden="true" />}
+            size="sm"
+            type="button"
             onClick={() => {
-              if (!nextDisabled && nextMonth) {
+              if (nextMonth) {
                 changeMonth(nextMonth);
               }
             }}
-          >
-            <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" />
-          </button>
+          />
         </div>
       </div>
       <div className={styles.weekdays} aria-hidden="true">
         {weekdays.map((day, index) => (
-          <span key={`${day}-${index}`}>{day.slice(0, 2)}</span>
+          <span key={`${day}-${index}`}>{day}</span>
         ))}
       </div>
       <div className={styles.monthViewport} ref={viewportRef}>

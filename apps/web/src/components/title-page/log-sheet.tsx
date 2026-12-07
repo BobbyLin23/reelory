@@ -1,15 +1,12 @@
 import type { AppRouterClient } from "@reelory/api/routers/index";
 import type { TmdbSeasonDetail, TmdbTvDetail } from "@reelory/api/tmdb/schemas";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Cloud, Globe } from "lucide-react";
+import { Button, Modal, Select, Sheet } from "glisse";
+import { X } from "lucide-react";
 import { useId, useState, useSyncExternalStore } from "react";
 
-import { BottomSheet } from "@/components/arc/bottom-sheet/bottom-sheet";
-import { Button } from "@/components/arc/button/button";
-import { Dialog, DialogContent } from "@/components/arc/dialog/dialog";
 import { useToday } from "@/components/arc/lib/use-today";
 import { Rating } from "@/components/arc/rating/rating";
-import { Select } from "@/components/arc/select/select";
 import { Textarea } from "@/components/arc/textarea/textarea";
 import { useI18n } from "@/i18n/i18n";
 import type { MessageKey, MessageParams } from "@/i18n/messages";
@@ -24,13 +21,13 @@ import {
 import { orpc } from "@/utils/orpc";
 
 import { LabelPicker } from "./label-picker";
+import { ProviderPicker } from "./provider-picker";
+import type { ViewingProvider } from "./provider-picker";
 import { WatchDateField } from "./watch-date-field";
 
 import styles from "./title-page.module.css";
 
 type WatchLog = Awaited<ReturnType<AppRouterClient["watch"]["list"]>>[number];
-type ViewingProvider = NonNullable<WatchLog["viewingProvider"]>;
-
 interface LogSheetProps {
   entry: WatchLog | null;
   formKey: string;
@@ -43,18 +40,6 @@ interface LogSheetProps {
 }
 
 const none = "none";
-
-const providers = [
-  { label: "Netflix", value: "netflix" },
-  { label: "Disney+", value: "disney-plus" },
-  { label: "Amazon Prime Video", value: "prime-video" },
-  { label: "Apple TV+", value: "apple-tv-plus" },
-  { label: "HBO Max", value: "hbo-max" },
-  { label: "Bilibili", value: "bilibili" },
-  { label: "YouTube", value: "youtube" },
-  { icon: Globe, label: "log.viewingProviderWebsite", value: "video-website" },
-  { icon: Cloud, label: "log.viewingProviderCloud", value: "cloud-storage" },
-] as const satisfies readonly { icon?: typeof Globe; label: string; value: ViewingProvider }[];
 
 const compactQuery = "(max-width: 639px)";
 const subscribeCompact = (change: () => void) => {
@@ -81,24 +66,28 @@ const episodeOptions = (
 };
 
 const LogForm = ({
+  compact,
   entry,
   mediaType,
   onOpenChange,
   onSaved,
   seasons,
   tmdbId,
-}: Omit<LogSheetProps, "formKey" | "open">) => {
+}: Omit<LogSheetProps, "formKey" | "open"> & { compact: boolean }) => {
   const { locale, t } = useI18n();
   const today = useToday();
   const errorId = useId();
+  const methodId = useId();
+  const seasonId = useId();
+  const episodeId = useId();
   const queryClient = useQueryClient();
   const isTv = mediaType === "tv";
   const [stars, setStars] = useState(() => ratingToStars(entry?.rating ?? null));
   const [review, setReview] = useState(() => entry?.review ?? "");
   const [tags, setTags] = useState<string[]>(() => entry?.tags ?? []);
   const [viewingMethod, setViewingMethod] = useState(() => entry?.viewingMethod ?? null);
-  const [viewingProvider, setViewingProvider] = useState(() =>
-    entry?.viewingMethod === "streaming" ? entry.viewingProvider : null,
+  const [viewingProvider, setViewingProvider] = useState<ViewingProvider | null>(() =>
+    entry?.viewingMethod === "streaming" ? (entry.viewingProvider ?? null) : null,
   );
   const [season, setSeason] = useState(() =>
     entry?.season === null || entry?.season === undefined ? none : String(entry.season),
@@ -125,18 +114,16 @@ const LogForm = ({
   const pending = logWatch.isPending || updateWatch.isPending;
   const episodeChosen = season === none ? episode === none : episode !== none;
   const canSave = episodeChosen && !pending;
-  const methodOptions = [
-    { label: t("log.viewingMethodNone"), method: null, value: none },
+  const methodItems = [
+    { label: t("log.viewingMethodNone"), value: none },
     ...VIEWING_METHODS.filter((method) => method !== "other" || viewingMethod === "other").map(
       (method) => ({
         disabled: method === "other",
         label: viewingMethodLabel(method, locale),
-        method,
         value: method,
       }),
     ),
   ];
-
   const save = async () => {
     if (!canSave) {
       return;
@@ -177,118 +164,117 @@ const LogForm = ({
   return (
     <form
       aria-describedby={error === null ? undefined : errorId}
-      className={styles.form}
+      className={compact ? `${styles.form} ${styles.sheetForm}` : styles.form}
       onSubmit={(event) => {
         event.preventDefault();
         void save();
       }}
     >
-      <WatchDateField
-        label={t("log.dateLabel")}
-        placeholder={t("log.datePlaceholder")}
-        value={resolvedDate === null ? undefined : fromIsoDate(resolvedDate)}
-        onChange={(date) => setWatchedOn(date === undefined ? null : toIsoDate(date))}
-      />
-      <Rating
-        allowClear
-        allowHalf
-        clearedLabel={t("arc.rating.cleared")}
-        emptyLabel={t("log.noRating")}
-        formatSpokenValue={(value, max) => t("arc.rating.spoken", { max, value })}
-        formatValue={(value, max) => t("arc.rating.value", { max, value })}
-        label={t("log.ratingLabel")}
-        max={5}
-        value={stars}
-        onChange={setStars}
-      />
-      <Select
-        label={t("log.viewingMethodLabel")}
-        options={methodOptions}
-        value={viewingMethod ?? none}
-        onValueChange={(value) => {
-          const method = methodOptions.find((option) => option.value === value)?.method ?? null;
-          setViewingMethod(method);
-          if (method !== "streaming") {
-            setViewingProvider(null);
-          }
-        }}
-      />
-      {viewingMethod === "streaming" && (
-        <Select
-          label={t("log.viewingProviderLabel")}
-          options={[
-            { label: t("log.viewingMethodNone"), value: none },
-            ...providers.map((provider) => {
-              if ("icon" in provider) {
-                const Icon = provider.icon;
-                return { icon: <Icon />, label: t(provider.label), value: provider.value };
-              }
-              return {
-                icon: <img alt="" src={`/viewing-providers/${provider.value}.svg`} />,
-                label: provider.label,
-                value: provider.value,
-              };
-            }),
-          ]}
-          value={viewingProvider ?? none}
-          onValueChange={(value) => {
-            setViewingProvider(
-              providers.find((provider) => provider.value === value)?.value ?? null,
-            );
-          }}
+      <div className={styles.formFields}>
+        <WatchDateField
+          label={t("log.dateLabel")}
+          placeholder={t("log.datePlaceholder")}
+          value={resolvedDate === null ? undefined : fromIsoDate(resolvedDate)}
+          onChange={(date) => setWatchedOn(date === undefined ? null : toIsoDate(date))}
         />
-      )}
-      <Textarea
-        description={t("log.reviewDescription")}
-        label={t("log.reviewLabel")}
-        rows={4}
-        value={review}
-        onChange={(event) => setReview(event.target.value)}
-      />
-      <LabelPicker
-        description={t("log.tagsDescription")}
-        label={t("log.tagsLabel")}
-        options={labelQuery.data ?? []}
-        placeholder={t("log.tagsPlaceholder")}
-        value={tags}
-        onChange={setTags}
-      />
-      {isTv ? (
-        <div className={styles.pair}>
+        <Rating
+          allowClear
+          allowHalf
+          clearedLabel={t("arc.rating.cleared")}
+          emptyLabel={t("log.noRating")}
+          formatSpokenValue={(value, max) => t("arc.rating.spoken", { max, value })}
+          formatValue={(value, max) => t("arc.rating.value", { max, value })}
+          label={t("log.ratingLabel")}
+          max={5}
+          value={stars}
+          onChange={setStars}
+        />
+        <div className={styles.field}>
+          <label className={styles.fieldLabel} htmlFor={methodId}>
+            {t("log.viewingMethodLabel")}
+          </label>
           <Select
-            label={t("log.seasonLabel")}
-            options={[
-              { label: t("log.wholeSeries"), value: none },
-              ...seasons.map((item) => ({
-                label: item.name,
-                value: String(item.seasonNumber),
-              })),
-            ]}
-            value={season}
+            id={methodId}
+            items={methodItems}
+            value={viewingMethod ?? none}
             onValueChange={(value) => {
-              setSeason(value);
-              setEpisode(none);
+              const method = VIEWING_METHODS.find((candidate) => candidate === value) ?? null;
+              setViewingMethod(method);
+              if (method !== "streaming") {
+                setViewingProvider(null);
+              }
             }}
           />
-          <Select
-            disabled={season === none}
-            label={t("log.episodeLabel")}
-            options={episodeOptions(seasonQuery.data, t)}
-            value={episode}
-            onValueChange={setEpisode}
-          />
         </div>
-      ) : null}
-      {error === null ? null : (
-        <p className={styles.error} id={errorId} role="alert">
-          {error}
-        </p>
-      )}
+        {viewingMethod === "streaming" && (
+          <ProviderPicker
+            label={t("log.viewingProviderLabel")}
+            value={viewingProvider}
+            onChange={setViewingProvider}
+          />
+        )}
+        <Textarea
+          description={t("log.reviewDescription")}
+          label={t("log.reviewLabel")}
+          rows={4}
+          value={review}
+          onChange={(event) => setReview(event.target.value)}
+        />
+        <LabelPicker
+          description={t("log.tagsDescription")}
+          label={t("log.tagsLabel")}
+          options={labelQuery.data ?? []}
+          placeholder={t("log.tagsPlaceholder")}
+          value={tags}
+          onChange={setTags}
+        />
+        {isTv ? (
+          <div className={styles.pair}>
+            <div className={styles.field}>
+              <label className={styles.fieldLabel} htmlFor={seasonId}>
+                {t("log.seasonLabel")}
+              </label>
+              <Select
+                id={seasonId}
+                items={[
+                  { label: t("log.wholeSeries"), value: none },
+                  ...seasons.map((item) => ({
+                    label: item.name,
+                    value: String(item.seasonNumber),
+                  })),
+                ]}
+                value={season}
+                onValueChange={(value) => {
+                  setSeason(value);
+                  setEpisode(none);
+                }}
+              />
+            </div>
+            <div className={styles.field}>
+              <label className={styles.fieldLabel} htmlFor={episodeId}>
+                {t("log.episodeLabel")}
+              </label>
+              <Select
+                disabled={season === none}
+                id={episodeId}
+                items={episodeOptions(seasonQuery.data, t)}
+                value={episode}
+                onValueChange={setEpisode}
+              />
+            </div>
+          </div>
+        ) : null}
+        {error === null ? null : (
+          <p className={styles.error} id={errorId} role="alert">
+            {error}
+          </p>
+        )}
+      </div>
       <div className={styles.formActions}>
-        <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
+        <Button type="button" onClick={() => onOpenChange(false)}>
           {t("common.cancel")}
         </Button>
-        <Button disabled={!canSave} loading={pending} type="submit">
+        <Button disabled={!canSave} loading={pending} type="submit" variant="filled">
           {entry === null ? t("log.save") : t("common.saveChanges")}
         </Button>
       </div>
@@ -312,9 +298,11 @@ export const LogSheet = ({
     () => window.matchMedia(compactQuery).matches,
     () => false,
   );
+  const title = entry === null ? t("log.titleNew") : t("log.titleEdit");
   const form = (
     <LogForm
       key={formKey}
+      compact={compact}
       entry={entry}
       mediaType={mediaType}
       seasons={seasons}
@@ -326,27 +314,34 @@ export const LogSheet = ({
 
   if (compact) {
     return (
-      <BottomSheet
-        closeLabel={t("arc.dialog.close")}
-        detents={[0.94]}
+      <Sheet
+        action={
+          <Button
+            aria-label={t("arc.dialog.close")}
+            icon={<X aria-hidden="true" />}
+            size="sm"
+            type="button"
+            onClick={() => onOpenChange(false)}
+          />
+        }
+        closeButton={false}
         open={open}
-        title={entry === null ? t("log.titleNew") : t("log.titleEdit")}
+        snapPoints={[0.88]}
+        title={title}
         onOpenChange={onOpenChange}
       >
         {form}
-      </BottomSheet>
+      </Sheet>
     );
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        aria-describedby={undefined}
-        closeLabel={t("arc.dialog.close")}
-        title={entry === null ? t("log.titleNew") : t("log.titleEdit")}
-      >
-        {open ? form : null}
-      </DialogContent>
-    </Dialog>
+    <Modal className={styles.logWindow} open={open} size="lg" onOpenChange={onOpenChange}>
+      <Modal.Header>
+        <Modal.Title>{title}</Modal.Title>
+        <Modal.Close aria-label={t("arc.dialog.close")} />
+      </Modal.Header>
+      <Modal.Body>{form}</Modal.Body>
+    </Modal>
   );
 };

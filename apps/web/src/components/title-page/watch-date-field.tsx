@@ -1,11 +1,9 @@
-import { ChevronDown } from "lucide-react";
+import { Button, Glass } from "glisse";
+import { CalendarDays } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import type { ComponentProps, FocusEvent, KeyboardEvent } from "react";
+import type { CSSProperties, FocusEvent, KeyboardEvent } from "react";
 
-import { Calendar, CalendarDayButton } from "@reelory/ui/components/calendar";
-import { Popover, PopoverContent, PopoverTrigger } from "@reelory/ui/components/popover";
-import { calendarLocale } from "@reelory/ui/lib/calendar-locale";
-import { cn } from "@reelory/ui/lib/utils";
+import { Calendar } from "@/components/arc/calendar/calendar";
 import { useI18n } from "@/i18n/i18n";
 
 import styles from "./watch-date-field.module.css";
@@ -16,253 +14,203 @@ interface WatchDateFieldProps {
   placeholder: string;
   /** The chosen day, or undefined when the watch has no known date. */
   value?: Date;
-  onChange: (date: Date | undefined) => void;
+  onChange: (date?: Date) => void;
 }
 
-type CalendarLabels = NonNullable<ComponentProps<typeof Calendar>["labels"]>;
-
 const monthStart = (date: Date) => new Date(date.getFullYear(), date.getMonth(), 1);
-const sameDay = (a: Date, b: Date) =>
-  a.getFullYear() === b.getFullYear() &&
-  a.getMonth() === b.getMonth() &&
-  a.getDate() === b.getDate();
-const addDays = (date: Date, amount: number) =>
-  new Date(date.getFullYear(), date.getMonth(), date.getDate() + amount);
-const addMonths = (date: Date, amount: number) =>
-  new Date(
-    date.getFullYear(),
-    date.getMonth() + amount,
-    Math.min(
-      date.getDate(),
-      new Date(date.getFullYear(), date.getMonth() + amount + 1, 0).getDate(),
-    ),
-  );
-
-/** Arrow keys move by day or week, Home and End by week, PageUp and PageDown by month. */
-const daySteps: Record<string, number> = {
-  ArrowDown: 7,
-  ArrowLeft: -1,
-  ArrowRight: 1,
-  ArrowUp: -7,
-};
 
 /**
- * The watch date as a single field that opens shadcn's calendar in a popover.
- * The panel is portaled, so the dialog body never clips it, and Escape closes the
- * calendar first, then the dialog on the next press. A modal dialog keeps keyboard
- * focus on its own content, so the trigger also drives the calendar: arrows move a
- * highlighted day, Enter picks it, and Backspace or Delete clears the date.
+ * The watch date as a glass field that opens the app's calendar in place.
+ * The calendar keeps its own roving focus and arrow keys, so a keyboard user
+ * lands on the chosen day and moves by day, week, and month from there.
  */
-export function WatchDateField({
+export const WatchDateField = ({
   description,
   label,
   placeholder,
   value,
   onChange,
-}: WatchDateFieldProps) {
+}: WatchDateFieldProps) => {
   const { locale, t } = useI18n();
   const controlId = useId();
+  const labelId = `${controlId}-label`;
+  const valueId = `${controlId}-value`;
+  const panelId = `${controlId}-panel`;
   const descriptionId = `${controlId}-description`;
   const [open, setOpen] = useState(false);
-  const [active, setActive] = useState<Date | undefined>(value);
-  const [month, setMonth] = useState<Date | undefined>(undefined);
+  const [month, setMonth] = useState<Date>();
+  const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const keyboardOpen = useRef(false);
   const shown =
     value === undefined
       ? placeholder
       : new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(value);
   const dateFormatter = new Intl.DateTimeFormat(locale, { dateStyle: "full" });
-  const monthFormatter = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" });
-  const labels: CalendarLabels = {
-    labelDayButton: (date) => dateFormatter.format(date),
-    labelGrid: (date) => monthFormatter.format(date),
-    labelNav: () => t("arc.calendar.navigation"),
-    labelNext: () => t("arc.calendar.nextMonth"),
-    labelPrevious: () => t("arc.calendar.previousMonth"),
-  };
+
   /** Closing hands focus back to the field when the calendar had it, so Tab never lands on the page body. */
   const close = useCallback(() => {
     const inside = panelRef.current?.contains(document.activeElement) ?? false;
     setOpen(false);
     if (inside) {
-      triggerRef.current?.focus({ preventScroll: true });
+      requestAnimationFrame(() => triggerRef.current?.focus({ preventScroll: true }));
     }
   }, []);
 
   const openCalendar = () => {
-    const start = value ?? new Date();
-    setActive(start);
-    setMonth(monthStart(start));
+    setMonth(monthStart(value ?? new Date()));
     setOpen(true);
   };
 
-  /** Moving past a month edge brings that month into view, so the ring never sits on an outside day. */
-  const moveActive = (date: Date) => {
-    setActive(date);
-    setMonth((current) =>
-      current !== undefined &&
-      current.getFullYear() === date.getFullYear() &&
-      current.getMonth() === date.getMonth()
-        ? current
-        : monthStart(date),
-    );
+  const clear = () => {
+    onChange();
+    close();
   };
 
-  /**
-   * Escape belongs to the calendar while it is open, and the arrow keys drive it
-   * while the field keeps focus. A modal dialog dismisses on Escape from a capture
-   * listener on the document, so the field claims the key at the window first.
-   */
+  /** Focus lands on the day that owns the tab stop, so arrows work at once after a keyboard open. */
+  const focusDay = useCallback(() => {
+    requestAnimationFrame(() => {
+      panelRef.current
+        ?.querySelector<HTMLButtonElement>('[data-present] [data-date][tabindex="0"]')
+        ?.focus({ preventScroll: true });
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    if (keyboardOpen.current) {
+      focusDay();
+    } else {
+      requestAnimationFrame(() => triggerRef.current?.focus({ preventScroll: true }));
+    }
+  }, [open, focusDay]);
+
+  /** Escape belongs to the calendar while it is open; the dialog behind it stays up. */
   useEffect(() => {
     if (!open) {
       return;
     }
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        close();
+      if (event.key !== "Escape") {
         return;
       }
-      if (document.activeElement !== triggerRef.current) {
-        return;
-      }
-      const current = active ?? value ?? new Date();
-      const step = daySteps[event.key];
-      if (step !== undefined) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        moveActive(addDays(current, step));
-        return;
-      }
-      if (event.key === "PageUp" || event.key === "PageDown") {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        moveActive(addMonths(current, event.key === "PageUp" ? -1 : 1));
-        return;
-      }
-      if (event.key === "Home" || event.key === "End") {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        moveActive(
-          addDays(current, event.key === "Home" ? -current.getDay() : 6 - current.getDay()),
-        );
-        return;
-      }
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        onChange(current);
-        close();
-        return;
-      }
-      if (event.key === "Backspace" || event.key === "Delete") {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        onChange(undefined);
-        close();
-      }
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      close();
     };
     window.addEventListener("keydown", onKeyDown, { capture: true });
     return () => window.removeEventListener("keydown", onKeyDown, { capture: true });
-  }, [open, active, value, close, onChange]);
+  }, [open, close]);
 
-  /** Tab leaving the field closes the calendar; the dialog's focus trap can also bounce focus at the panel itself. */
+  /** A press anywhere else, such as another field, puts the calendar away. */
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const onPointerDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [open]);
+
+  /** Tabbing out of the field and its calendar closes it. */
   const onBlur = (event: FocusEvent<HTMLDivElement>) => {
     const next = event.relatedTarget as Node | null;
-    const panel = panelRef.current?.closest("[data-slot=popover-content]");
-    const inPanel = next !== null && (panel?.contains(next) ?? false);
-    if (open && next !== null && !inPanel && !event.currentTarget.contains(next)) {
+    if (open && next !== null && !rootRef.current?.contains(next)) {
       setOpen(false);
     }
   };
 
-  const onTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (!open && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
-      event.preventDefault();
-      openCalendar();
-    }
-  };
-
   return (
-    <div className={styles.field} onBlur={onBlur}>
-      <label className={styles.label} htmlFor={controlId}>
+    <div className={styles.field} ref={rootRef} onBlur={onBlur}>
+      <label className={styles.label} htmlFor={controlId} id={labelId}>
         {label}
       </label>
-      <Popover
-        open={open}
-        onOpenChange={(next) => {
-          if (next) {
-            openCalendar();
-          } else {
-            setOpen(false);
-          }
-        }}
-      >
-        <PopoverTrigger
+      <div className={styles.anchor}>
+        <Button
           ref={triggerRef}
           aria-describedby={description === undefined ? undefined : descriptionId}
+          aria-controls={open ? panelId : undefined}
+          aria-expanded={open}
+          aria-labelledby={`${labelId} ${valueId}`}
           className={styles.trigger}
+          icon={<CalendarDays aria-hidden="true" />}
           id={controlId}
-          onKeyDown={onTriggerKeyDown}
+          type="button"
+          onClick={(event) => {
+            if (open) {
+              close();
+              return;
+            }
+            keyboardOpen.current = event.detail === 0;
+            openCalendar();
+          }}
+          onKeyDown={(event: KeyboardEvent<HTMLButtonElement>) => {
+            if (open && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+              event.preventDefault();
+              focusDay();
+            }
+          }}
         >
-          <span className={value === undefined ? styles.placeholder : undefined}>{shown}</span>
-          <ChevronDown aria-hidden="true" className={styles.chevron} size={16} strokeWidth={1.75} />
-        </PopoverTrigger>
-        <PopoverContent
-          align="start"
-          className="pointer-events-auto w-(--anchor-width) rounded-[var(--radius-panel)] border border-[var(--border)] bg-[var(--surface-raised)] p-0 text-[length:var(--text-sm)] shadow-[var(--shadow-floating)] ring-0"
-          sideOffset={6}
-        >
-          <div ref={panelRef}>
-            <Calendar
-              className="w-full p-2 [--cell-radius:var(--radius-pill)] [--cell-size:--spacing(9)] [&_.rdp-day_button]:rounded-[var(--radius-pill)] [&_.rdp-day_button>span]:text-sm [&_.rdp-day_button>span]:opacity-100 [&_[data-today][data-selected]]:rounded-full"
-              components={{
-                DayButton: ({ className, ...props }) => (
-                  <CalendarDayButton
-                    {...props}
-                    className={cn(
-                      className,
-                      active !== undefined &&
-                        sameDay(props.day.date, active) &&
-                        "ring-2 ring-[var(--foreground)] ring-inset",
-                    )}
-                  />
-                ),
-              }}
-              labels={labels}
-              locale={calendarLocale(locale)}
-              mode="single"
-              month={month}
-              onMonthChange={(next) => setMonth(monthStart(next))}
-              selected={value}
-              onSelect={(date) => {
-                if (date !== undefined) {
+          <span className={value === undefined ? styles.placeholder : undefined} id={valueId}>
+            {shown}
+          </span>
+        </Button>
+        {open ? (
+          <section
+            ref={panelRef}
+            aria-label={t("arc.date.calendar", { label })}
+            className={styles.popover}
+            data-glisse-refraction="off"
+            id={panelId}
+          >
+            <Glass
+              className={styles.panel}
+              style={
+                {
+                  "--lg-blur": "24px",
+                  "--lg-glass": "var(--surface-raised)",
+                } as CSSProperties
+              }
+              variant="regular"
+            >
+              <Calendar
+                labels={{
+                  nextMonth: t("arc.calendar.nextMonth"),
+                  previousMonth: t("arc.calendar.previousMonth"),
+                  today: t("arc.calendar.today"),
+                  todayFull: t("arc.calendar.todayFull"),
+                }}
+                locale={locale}
+                month={month}
+                showToday
+                value={value}
+                onChange={(date) => {
                   onChange(date);
                   close();
-                }
-              }}
-            />
-          </div>
-          <div className={styles.footer}>
-            <button
-              className={styles.clear}
-              disabled={value === undefined}
-              type="button"
-              onClick={() => {
-                onChange(undefined);
-                close();
-              }}
-            >
-              {t("common.clear")}
-            </button>
-          </div>
-        </PopoverContent>
-      </Popover>
-      <span className={styles.srOnly} aria-live="polite">
-        {open && active !== undefined ? dateFormatter.format(active) : ""}
-      </span>
+                }}
+                onMonthChange={(next) => setMonth(monthStart(next))}
+              />
+              <div className={styles.footer}>
+                <span className={styles.footerLabel}>
+                  {value === undefined
+                    ? t("arc.date.chooseDay")
+                    : t("arc.date.selected", { date: dateFormatter.format(value) })}
+                </span>
+                <Button disabled={value === undefined} size="sm" type="button" onClick={clear}>
+                  {t("common.clear")}
+                </Button>
+              </div>
+            </Glass>
+          </section>
+        ) : null}
+      </div>
       {description === undefined ? null : (
         <span className={styles.description} id={descriptionId}>
           {description}
@@ -270,4 +218,4 @@ export function WatchDateField({
       )}
     </div>
   );
-}
+};

@@ -125,7 +125,7 @@
   transition: color var(--duration-fast) var(--ease-standard);
 }
 .value[data-empty] {
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 .value > * {
   grid-area: 1 / 1;

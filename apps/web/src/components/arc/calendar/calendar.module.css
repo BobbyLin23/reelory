@@ -61,54 +61,7 @@
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 2px;
-  margin-right: -6px;
-}
-/* Quiet header controls: a fill on hover, a short press, and a spring release. */
-.navButton,
-.todayButton {
-  display: grid;
-  height: 32px;
-  place-items: center;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--text-secondary);
-  font: inherit;
-  cursor: pointer;
-  transition:
-    background-color var(--duration-fast) var(--ease-standard),
-    color var(--duration-fast) var(--ease-standard),
-    opacity var(--duration-fast) var(--ease-standard),
-    scale var(--duration-spring) var(--ease-spring);
-}
-.navButton {
-  width: 32px;
-}
-.todayButton {
-  padding: 0 11px;
-  font-size: var(--text-sm);
-  font-weight: 500;
-  line-height: 1;
-}
-@media (hover: hover) and (pointer: fine) {
-  .navButton:hover:not([aria-disabled]),
-  .todayButton:hover:not([aria-disabled]) {
-    background: var(--surface-muted);
-    color: var(--foreground);
-  }
-}
-.navButton:active:not([aria-disabled]),
-.todayButton:active:not([aria-disabled]) {
-  scale: 0.96;
-  transition-duration:
-    var(--duration-fast), var(--duration-fast), var(--duration-fast), var(--duration-instant);
-  transition-timing-function: var(--ease-standard);
-}
-.navButton[aria-disabled],
-.todayButton[aria-disabled] {
-  cursor: default;
-  opacity: 0.36;
+  gap: 4px;
 }
 .weekdays,
 .week {
@@ -127,6 +80,8 @@
 .weekdays span {
   min-width: 0;
   overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* Months sit on one strip inside a clipped window. Every pane shares one grid cell and has six weeks, so the height never changes. */
 .monthViewport {
@@ -259,6 +214,17 @@
 .day.outside:disabled .dayNumber {
   opacity: 0.3;
 }
+@media (max-width: 639px) and (max-height: 720px) {
+  .header {
+    margin-bottom: 8px;
+  }
+
+  .weekdays {
+    margin-bottom: 2px;
+    line-height: 20px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .navButton,
   .todayButton,
