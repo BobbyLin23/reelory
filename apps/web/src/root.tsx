@@ -3,7 +3,6 @@ import { clerkMiddleware, rootAuthLoader } from "@clerk/react-router/server";
 
 import "./index.css";
 import "@/components/arc/foundation.css";
-import { Toaster } from "@reelory/ui/components/sonner";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { useEffect, useState } from "react";
@@ -27,6 +26,7 @@ import { setClerkAuthTokenGetter } from "@/utils/clerk-auth";
 
 import type { Route } from "./+types/root";
 import { ThemeProvider } from "./components/theme-provider";
+import { Toaster } from "./components/toaster";
 import { createQueryClient } from "./utils/orpc";
 
 export const middleware: Route.MiddlewareFunction[] = [clerkMiddleware()];
@@ -121,7 +121,7 @@ function AppProviders({ loaderData }: { loaderData: Route.ComponentProps["loader
           storageKey="vite-ui-theme"
         >
           <Outlet />
-          <Toaster richColors />
+          <Toaster />
         </ThemeProvider>
         <ReactQueryDevtools position="bottom" buttonPosition="bottom-right" />
       </ClerkApiQueries>

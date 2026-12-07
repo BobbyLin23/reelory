@@ -12,9 +12,7 @@
   "dependencies": {
     "@clerk/backend": "^3.30.0",
     "@orpc/client": "catalog:",
-    "@orpc/openapi": "catalog:",
     "@orpc/server": "catalog:",
-    "@orpc/zod": "catalog:",
     "@reelory/db": "workspace:*",
     "drizzle-orm": "1.0.0-rc.5",
     "zod": "catalog:"

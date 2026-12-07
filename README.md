@@ -1,21 +1,6 @@
 # reelory
 
-This project was created with [Better-T-Stack](https://github.com/AmanVarshney01/create-better-t-stack), a modern TypeScript stack that combines React, React Router, Fastify, ORPC, and more.
-
-## Features
-
-- **TypeScript** - For type safety and improved developer experience
-- **React Router** - Declarative routing for React
-- **TailwindCSS** - Utility-first CSS for rapid UI development
-- **Shared UI package** - shadcn/ui primitives live in `packages/ui`
-- **Fastify** - Fast, low-overhead web framework
-- **oRPC** - End-to-end type-safe APIs with OpenAPI integration
-- **Bun** - Runtime environment
-- **Drizzle** - TypeScript-first ORM
-- **SQLite/Turso** - Database engine
-- **Authentication** - Clerk
-- **Vite+** - Unified Vite toolchain, workspace task runner, linting, and formatting
-- **Oxlint** - Oxlint + Oxfmt (linting & formatting)
+Reelory is a film and TV watch tracker. It uses React Router, Glisse and Arc on the web, and Hono, oRPC, Drizzle and Cloudflare D1 for its API.
 
 ## Getting Started
 
@@ -27,16 +12,10 @@ bun install
 
 ## Database Setup
 
-This project uses SQLite with Drizzle ORM.
-
-1. SQLite stores data in a local file, so no database server is needed. Applying the schema creates the file `DATABASE_URL` points to.
-
-2. Update your `.env` file in the `apps/server` directory with the appropriate connection details if needed.
-
-3. Apply the schema to your database:
+The API uses Cloudflare D1. Apply the checked-in migrations to Wrangler’s local database before starting the API:
 
 ```bash
-bun run db:push
+bun run --cwd apps/server wrangler d1 migrations apply DB --local
 ```
 
 ## Clerk Authentication Setup
@@ -116,33 +95,7 @@ Rollback means setting both workers back to the `pk_test_`/`sk_test_` pair throu
 
 ## UI Customization
 
-React web apps in this stack share shadcn/ui primitives through `packages/ui`.
-
-- Change design tokens and global styles in `packages/ui/src/styles/globals.css`
-- Update shared primitives in `packages/ui/src/components/*`
-- Adjust shadcn aliases or style config in `packages/ui/components.json` and `apps/web/components.json`
-
-### Add more shared components
-
-Run this from the project root to add more primitives to the shared UI package:
-
-```bash
-npx shadcn@latest add accordion dialog popover sheet table -c packages/ui
-```
-
-Import shared components like this:
-
-```tsx
-import { Button } from "@reelory/ui/components/button";
-```
-
-### Add app-specific blocks
-
-If you want to add app-specific blocks instead of shared primitives, run the shadcn CLI from `apps/web`.
-
-### Arc UI
-
-The web app builds its interface with [Arc](https://uiarc.dev), a CSS modules component library that shares design tokens through `apps/web/src/components/arc/foundation.css` and installs through the shadcn registry. Components live in `apps/web/src/components/arc/` and read the tokens, so they follow the app's light and dark themes.
+The app uses [Glisse](https://glisse.kelvinzhang.ca) and [Arc](https://uiarc.dev). Global styles live in `apps/web/src/index.css`; Arc theme tokens live in `apps/web/src/components/arc/foundation.css`.
 
 ```bash
 bunx shadcn@latest add @uiarc/badge -c apps/web
@@ -152,7 +105,7 @@ bunx shadcn@latest add @uiarc/badge -c apps/web
 import { Badge } from "@/components/arc/badge/badge";
 ```
 
-The Arc agent skill and its rules live in `.agents/skills/arc/`, and `AGENTS.md` records the conventions. The shared shadcn primitives in `packages/ui` still back the app shell.
+See `AGENTS.md` for UI conventions.
 
 ## Environment Configuration
 
@@ -174,9 +127,8 @@ Run standalone Node/Bun tools that use Varlock from the owning app directory so 
 reelory/
 ├── apps/
 │   ├── web/         # Frontend application (React + React Router)
-│   └── server/      # Backend API (Fastify, ORPC)
+│   └── server/      # Backend API Worker (Hono, oRPC)
 ├── packages/
-│   ├── ui/          # Shared shadcn/ui components and styles
 │   ├── api/         # API layer / business logic
 │   └── db/          # Database schema & queries
 ```
