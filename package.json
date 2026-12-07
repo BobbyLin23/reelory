@@ -48,6 +48,7 @@
   "devDependencies": {
     "@reelory/config": "workspace:*",
     "@types/bun": "catalog:",
+    "fast-check": "^4.11.0",
     "lefthook": "latest",
     "oxfmt": "^0.71.0",
     "oxlint": "^1.86.0",

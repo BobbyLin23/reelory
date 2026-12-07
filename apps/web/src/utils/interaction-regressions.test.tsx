@@ -1,0 +1,193 @@
+import { expect, test } from "bun:test";
+
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { assert, asyncProperty, integer, string } from "fast-check";
+import { Window } from "happy-dom";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { createMemoryRouter, RouterProvider } from "react-router";
+
+import { WatchDateField } from "../components/title-page/watch-date-field";
+import { I18nProvider } from "../i18n/i18n";
+import { useTmdbSearchInput } from "./use-tmdb-search-input";
+
+const SearchForm = ({ request }: { request: (query: string) => string }) => {
+  const { fieldProps, onSubmit, query } = useTmdbSearchInput();
+  const { onValueChange, ...inputProps } = fieldProps;
+  useQuery({
+    enabled: query !== "",
+    notifyOnChangeProps: [],
+    queryFn: () => request(query),
+    queryKey: ["tmdb", query],
+  });
+  return (
+    <form onSubmit={onSubmit}>
+      <input
+        aria-label="Search"
+        {...inputProps}
+        onInput={(event) => onValueChange(event.currentTarget.value)}
+      />
+    </form>
+  );
+};
+
+const withWindow = async (run: (window: Window) => Promise<void>) => {
+  const window = new Window();
+  const globals = {
+    IS_REACT_ACT_ENVIRONMENT: true,
+    MutationObserver: window.MutationObserver,
+    ResizeObserver: window.ResizeObserver,
+    SVGElement: window.SVGElement,
+    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+    document: window.document,
+    getComputedStyle: window.getComputedStyle.bind(window),
+    matchMedia: window.matchMedia.bind(window),
+    requestAnimationFrame: window.requestAnimationFrame.bind(window),
+    window,
+  };
+  const previous = Object.keys(globals).map(
+    (key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const,
+  );
+  Object.assign(globalThis, globals);
+  try {
+    await run(window);
+  } finally {
+    await window.happyDOM.close();
+    for (const [key, descriptor] of previous) {
+      if (descriptor) {
+        Object.defineProperty(globalThis, key, descriptor);
+      } else {
+        Reflect.deleteProperty(globalThis, key);
+      }
+    }
+  }
+};
+
+test("does not search while typing and submits each distinct query once", async () => {
+  await withWindow(async (window) => {
+    await assert(
+      asyncProperty(
+        string({ maxLength: 15, minLength: 1, unit: "grapheme-ascii" }),
+        async (term) => {
+          const queries: string[] = [];
+          const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+          const container = window.document.createElement("div");
+          const root = createRoot(container as unknown as HTMLElement);
+          await act(() =>
+            root.render(
+              <QueryClientProvider client={client}>
+                <SearchForm
+                  request={(query) => {
+                    queries.push(query);
+                    return query;
+                  }}
+                />
+              </QueryClientProvider>,
+            ),
+          );
+          // The React root is detached; events still bubble to its containing element.
+          const form = container.querySelector("form");
+          const input = container.querySelector("input");
+          if (!form || !input) {
+            throw new Error("Search form did not mount");
+          }
+          const type = (value: string) =>
+            act(() => {
+              input.value = value;
+              input.dispatchEvent(new window.Event("input", { bubbles: true }));
+            });
+          const submit = () =>
+            act(() => {
+              form.dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
+            });
+          const query = `title-${term.trimEnd()}`;
+          try {
+            await type(` ${query} `);
+            await act(async () => {
+              await Bun.sleep(325);
+            });
+            expect(queries).toEqual([]);
+            await submit();
+            await submit();
+            expect(queries).toEqual([query]);
+            await type(`${query} sequel`);
+            expect(queries).toEqual([query]);
+            await submit();
+            expect(queries).toEqual([query, `${query} sequel`]);
+          } finally {
+            await act(() => root.unmount());
+            client.clear();
+          }
+        },
+      ),
+      { numRuns: 6 },
+    );
+  });
+});
+
+test("Escape reaches the dialog only after the watch calendar closes", async () => {
+  await withWindow(async (window) => {
+    await assert(
+      asyncProperty(integer({ max: 28, min: 1 }), async (day) => {
+        const container = window.document.createElement("div");
+        window.document.body.append(container);
+        const root = createRoot(container as unknown as HTMLElement);
+        const router = createMemoryRouter([
+          {
+            element: (
+              <I18nProvider locale="en">
+                <WatchDateField
+                  label="Watch date"
+                  placeholder="Choose a day"
+                  value={new Date(2026, 10, day)}
+                  onChange={() => {}}
+                />
+              </I18nProvider>
+            ),
+            path: "/",
+          },
+        ]);
+        let dialogEscapes = 0;
+        // The dialog receives Escape on document capture, before React's handlers.
+        const onDialogKey = (event: { key: string }) => {
+          if (event.key === "Escape") {
+            dialogEscapes += 1;
+          }
+        };
+        window.document.addEventListener("keydown", onDialogKey, true);
+        try {
+          await act(() => root.render(<RouterProvider router={router} />));
+          const trigger = container.querySelector("button[aria-expanded]");
+          if (!trigger) {
+            throw new Error("Watch date did not mount");
+          }
+          await act(() => {
+            trigger.click();
+          });
+          expect(trigger.getAttribute("aria-expanded")).toBe("true");
+          const escape = () =>
+            act(() => {
+              trigger.dispatchEvent(
+                new window.KeyboardEvent("keydown", {
+                  bubbles: true,
+                  cancelable: true,
+                  key: "Escape",
+                }),
+              );
+            });
+          await escape();
+          expect(dialogEscapes).toBe(0);
+          expect(trigger.getAttribute("aria-expanded")).toBe("false");
+          await escape();
+          expect(dialogEscapes).toBe(1);
+        } finally {
+          window.document.removeEventListener("keydown", onDialogKey, true);
+          await act(() => root.unmount());
+          router.dispose();
+          container.remove();
+        }
+      }),
+      { numRuns: 10 },
+    );
+  });
+});

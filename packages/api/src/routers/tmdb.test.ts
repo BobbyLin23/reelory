@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import { RPCHandler } from "@orpc/server/fetch";
+import { assert, asyncProperty, constantFrom, integer, string } from "fast-check";
 
 import type { Context } from "../context";
 import { createTmdbClient } from "../tmdb/client";
@@ -311,33 +312,61 @@ test("returns bounded film and series highlights for an actor from one cached mu
 });
 
 test("reuses long Unicode searches without mixing pages, languages or query text", async () => {
-  const { requests, rpc } = setup((url) => ({
-    page: Number(url.searchParams.get("page")),
-    results: [
-      {
-        id,
-        media_type: "movie",
-        title: `${url.searchParams.get("language")}:${url.searchParams.get("query")}`,
-      },
-    ],
-  }));
-  const query = "电影".repeat(80);
-  const variants = [
-    { language: "zh-CN", page: 1, query },
-    { language: "zh-CN", page: 2, query },
-    { language: "en-US", page: 1, query },
-    { language: "zh-CN", page: 1, query: `${query}续` },
-  ];
+  await assert(
+    asyncProperty(
+      // Even the smallest generated term needs >512 bytes when URL-encoded.
+      string({ maxLength: 98, minLength: 86, unit: constantFrom("电", "影", "é", "🎬") }),
+      integer({ max: 499, min: 1 }),
+      async (query, page) => {
+        const { requests, rpc } = setup((url) => ({
+          page: Number(url.searchParams.get("page")),
+          results: [
+            {
+              id,
+              media_type: "movie",
+              title: `${url.searchParams.get("language")}:${url.searchParams.get("query")}`,
+            },
+          ],
+        }));
+        const variants = [
+          { language: "zh-CN", page, query },
+          { language: "zh-CN", page: page + 1, query },
+          { language: "en-US", page, query },
+          { language: "zh-CN", page, query: `${query}续` },
+        ];
 
-  for (const input of variants) {
-    const first = await rpc.search(input);
-    expect(first).toMatchObject({
-      page: input.page,
-      results: [{ title: `${input.language}:${input.query}` }],
-    });
-    expect(await rpc.search(input)).toEqual(first);
-  }
-  expect(requests).toHaveLength(4);
+        const first = await Promise.all(variants.map((input) => rpc.search(input)));
+        expect(first).toMatchObject(
+          variants.map((input) => ({
+            page: input.page,
+            results: [{ title: `${input.language}:${input.query}` }],
+          })),
+        );
+        expect(await Promise.all(variants.map((input) => rpc.search(input)))).toEqual(first);
+        expect(requests).toHaveLength(variants.length);
+      },
+    ),
+    { numRuns: 25 },
+  );
+});
+
+test("requests every Trending time window as a path segment", async () => {
+  await assert(
+    asyncProperty(integer({ max: 500, min: 1 }), async (page) => {
+      const { requests, rpc } = setup(() => ({ page, results: [] }));
+      const inputs = (["all", "movie", "tv"] as const).flatMap((mediaType) =>
+        (["day", "week"] as const).map((window) => ({ mediaType, page, window })),
+      );
+      expect(await Promise.all(inputs.map((input) => rpc.trending(input)))).toMatchObject(
+        inputs.map(() => ({ page })),
+      );
+      expect(requests.map((request) => request.pathname).toSorted()).toEqual(
+        inputs.map(({ mediaType, window }) => `/3/trending/${mediaType}/${window}`).toSorted(),
+      );
+      expect(requests.every((request) => !request.searchParams.has("window"))).toBe(true);
+    }),
+    { numRuns: 10 },
+  );
 });
 
 test("returns upstream data even when KV reads and writes fail", async () => {

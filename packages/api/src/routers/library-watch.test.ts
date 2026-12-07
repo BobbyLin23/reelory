@@ -4,6 +4,7 @@ import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import { RPCHandler } from "@orpc/server/fetch";
 import { createDb } from "@reelory/db";
+import { array, assert, asyncProperty, constantFrom, integer, record, string } from "fast-check";
 import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 
 import type { Context } from "../context";
@@ -121,54 +122,57 @@ test("upserts one localized library snapshot per user and title, then filters an
   expect(updated).toMatchObject(snapshot);
 });
 
-test("fills missing original titles once without reordering saved entries", async () => {
-  const user = "backfill-user";
-  const legacy = { genres: [], posterPath: null, title: "剧集", year: 2025 };
-  const legacySeries = await rpc(user).library.setStatus({
-    ...tv,
-    snapshot: legacy,
-    status: "want",
-    tmdbId: 9001,
-  });
-  const legacyFilm = await rpc(user).library.setStatus({
-    ...movie,
-    snapshot: { ...legacy, title: "电影" },
-    status: "watched",
-    tmdbId: 9002,
-  });
-  expect(legacySeries.originalTitle).toBeNull();
-  expect(legacyFilm.originalTitle).toBeNull();
+test("backfills only missing originals for the caller without changing shelf order", async () => {
+  await assert(
+    asyncProperty(integer({ max: 999_999, min: 1 }), string(), async (id, suffix) => {
+      const user = crypto.randomUUID();
+      const other = rpc(crypto.randomUUID());
+      const legacy = { genres: [], posterPath: null, title: `剧集${suffix}`, year: 2025 };
+      const originalTitle = `将軍${suffix.trimEnd()}`;
+      const series = { mediaType: "tv", tmdbId: id } as const;
+      const film = { mediaType: "movie", tmdbId: id } as const;
+      const alreadyKnown = { ...film, tmdbId: id + 1 };
+      const requests: string[] = [];
+      const fakeTmdb = createTmdbClient({
+        apiKey: "test",
+        fetch: Object.assign(
+          (input: Parameters<typeof fetch>[0]) => {
+            const { pathname } = new URL(input.toString());
+            requests.push(pathname);
+            return Promise.resolve(
+              Response.json(
+                pathname === `/3/tv/${id}`
+                  ? { id, original_name: originalTitle }
+                  : { id, original_title: "Original film" },
+              ),
+            );
+          },
+          { preconnect: fetch.preconnect },
+        ),
+      });
+      const actor = rpc(user, fakeTmdb);
+      await actor.library.setStatus({ ...series, snapshot: legacy, status: "want" });
+      await actor.library.setStatus({ ...film, snapshot: legacy, status: "watched" });
+      await actor.library.setStatus({ ...alreadyKnown, snapshot, status: "watched" });
+      await other.library.setStatus({ ...series, snapshot: legacy, status: "want" });
+      const before = await actor.library.list();
+      const beforeOther = await other.library.list();
 
-  const requests: string[] = [];
-  const fakeTmdb = createTmdbClient({
-    apiKey: "test",
-    fetch: Object.assign(
-      (input: Parameters<typeof fetch>[0]) => {
-        const url = new URL(input.toString());
-        requests.push(url.pathname);
-        if (url.pathname === "/3/tv/9001") {
-          return Promise.resolve(Response.json({ id: 9001, original_name: "Original series" }));
-        }
-        if (url.pathname === "/3/movie/9002") {
-          return Promise.resolve(Response.json({ id: 9002, original_title: "Original film" }));
-        }
-        return Promise.resolve(new Response(null, { status: 404 }));
-      },
-      { preconnect: fetch.preconnect },
-    ),
-  });
-  const actor = rpc(user, fakeTmdb);
-  const before = await actor.library.list();
-
-  expect(await actor.library.backfillOriginalTitles()).toEqual({ remaining: 0, updated: 2 });
-  const after = await actor.library.list();
-  expect(after.map(({ id }) => id)).toEqual(before.map(({ id }) => id));
-  expect(after.map(({ updatedAt }) => updatedAt)).toEqual(before.map(({ updatedAt }) => updatedAt));
-  expect(after.find(({ tmdbId }) => tmdbId === 9001)?.originalTitle).toBe("Original series");
-  expect(after.find(({ tmdbId }) => tmdbId === 9002)?.originalTitle).toBe("Original film");
-  expect(requests.toSorted()).toEqual(["/3/movie/9002", "/3/tv/9001"]);
-
-  expect(await actor.library.backfillOriginalTitles()).toEqual({ remaining: 0, updated: 0 });
+      expect(await actor.library.backfillOriginalTitles()).toEqual({ remaining: 0, updated: 2 });
+      const originalByType = { movie: "Original film", tv: originalTitle };
+      expect(await actor.library.list()).toEqual(
+        before.map((entry) => ({
+          ...entry,
+          originalTitle:
+            entry.tmdbId === id ? originalByType[entry.mediaType] : snapshot.originalTitle,
+        })),
+      );
+      expect(await other.library.list()).toEqual(beforeOther);
+      expect(await actor.library.backfillOriginalTitles()).toEqual({ remaining: 0, updated: 0 });
+      expect(requests.toSorted()).toEqual([`/3/movie/${id}`, `/3/tv/${id}`]);
+    }),
+    { numRuns: 15 },
+  );
 });
 
 test("does not let a slow backfill overwrite a newer saved original title", async () => {
@@ -291,6 +295,73 @@ test("unwatches only the caller's Watched entry and keeps every watch detail", a
   const rewatching = await alice.library.setStatus({ ...film, snapshot, status: "watched" });
   expect(rewatching.id).not.toBe(watched.id);
   expect(await alice.watch.list(film)).toEqual([watch]);
+});
+
+test("clears watched shelf and list badges without losing generated watch history", async () => {
+  await assert(
+    asyncProperty(
+      constantFrom("movie", "tv"),
+      integer({ max: 999_999, min: 1 }),
+      array(record({ rating: integer({ max: 10, min: 1 }), review: string() }), {
+        maxLength: 4,
+        minLength: 2,
+      }),
+      async (mediaType, tmdbId, records) => {
+        const title = { mediaType, tmdbId };
+        const alice = rpc(crypto.randomUUID());
+        const bob = rpc(crypto.randomUUID());
+        await Promise.all(
+          records.map((fields) =>
+            alice.watch.log({
+              ...title,
+              ...fields,
+              tags: ["rewatch"],
+              watchedOn: "2026-11-20",
+            }),
+          ),
+        );
+        const history = await alice.watch.list(title);
+        expect(history).toHaveLength(records.length);
+        const bobEntry = await bob.library.setStatus({ ...title, snapshot, status: "watched" });
+        await alice.library.setStatus({ ...title, snapshot, status: "watched" });
+        const { id } = await alice.lists.create({ name: "Keepers" });
+        await alice.lists.addItem({ ...title, listId: id });
+        const before = await alice.lists.get({ id });
+        expect(before.items).toMatchObject([{ ...title, watched: true }]);
+
+        expect(await alice.library.unwatch(title)).toEqual({ removed: true });
+        expect(await alice.library.unwatch(title)).toEqual({ removed: false });
+        expect(await alice.library.list(title)).toEqual([]);
+        expect(await bob.library.list(title)).toEqual([bobEntry]);
+        expect(await alice.watch.list(title)).toEqual(history);
+        const after = await alice.lists.get({ id });
+        expect(after.items).toEqual(before.items.map((item) => ({ ...item, watched: false })));
+      },
+    ),
+    { numRuns: 15 },
+  );
+});
+
+test("rejects a stale Want write once a title is Watched", async () => {
+  await assert(
+    asyncProperty(
+      constantFrom("movie", "tv"),
+      integer({ max: 999_999, min: 1 }),
+      async (mediaType, tmdbId) => {
+        const title = { mediaType, tmdbId };
+        const client = rpc(crypto.randomUUID());
+        const first = await client.library.setStatus({ ...title, snapshot, status: "want" });
+        const moved = await client.library.setStatus({ ...title, snapshot, status: "watched" });
+        expect(moved.id).toBe(first.id);
+        expect(await client.library.removeWant(title)).toEqual({ removed: false });
+        await expect(
+          client.library.setStatus({ ...title, snapshot, status: "want" }),
+        ).rejects.toMatchObject({ code: "CONFLICT" });
+        expect(await client.library.list(title)).toEqual([moved]);
+      },
+    ),
+    { numRuns: 15 },
+  );
 });
 
 test("summarizes counts, the latest watch, and the furthest episode per title", async () => {

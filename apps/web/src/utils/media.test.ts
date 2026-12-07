@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
 
+import { assert, integer, nat, property } from "fast-check";
+
 import {
   formatEpisode,
   formatRuntime,
@@ -173,6 +175,29 @@ test("labels watch progress without implying unmarked episodes", () => {
   expect(
     progressLabel([...watchesOf(1, 1), ...watchesOf(3, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10)], "zh-CN"),
   ).toBe("已看第3季");
+});
+
+test("does not confuse watching a finale with finishing a season", () => {
+  assert(
+    property(
+      integer({ max: 100, min: 1 }),
+      integer({ max: 30, min: 2 }),
+      nat(),
+      (season, episodeCount, omittedIndex) => {
+        const catalog = [{ episodeCount, seasonNumber: season }];
+        const all = Array.from({ length: episodeCount }, (_, index) => index + 1);
+        const gap = omittedIndex % (episodeCount - 1);
+        const incomplete = all.filter((_, index) => index !== gap);
+        const progress = (episodes: number[]) =>
+          formatWatchProgress(seasonProgress(catalog, watchesOf(season, ...episodes)), "en");
+        expect(progress(all)).toBe(`Watched season ${season}`);
+        const count = incomplete.length;
+        expect(progress([...incomplete.toReversed(), episodeCount])).toBe(
+          `Watched ${count} ${count === 1 ? "episode" : "episodes"} · S${season}E${episodeCount}`,
+        );
+      },
+    ),
+  );
 });
 
 test("advances one episode, rolls into the next season, and stops at the last episode", () => {
