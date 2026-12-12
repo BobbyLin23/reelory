@@ -279,6 +279,8 @@
 @media (max-width: 899px) {
   .page {
     gap: var(--space-5);
+    /* The shelf slides past its own width while settling, so the page lends it the room. */
+    overflow-x: clip;
   }
 
   .pageHeader {
@@ -330,7 +332,7 @@
     color: var(--foreground);
   }
 
-  .mobileTab[aria-pressed="true"]::after {
+  .mobileTab::after {
     position: absolute;
     right: 0;
     bottom: 0.125rem;
@@ -339,6 +341,16 @@
     border-radius: var(--radius-pill);
     background: var(--tone-sky);
     content: "";
+    opacity: 0;
+    transform: scaleX(0.5);
+    transition:
+      opacity var(--duration-fast) var(--ease-standard),
+      transform var(--duration-fast) var(--ease-enter);
+  }
+
+  .mobileTab[aria-pressed="true"]::after {
+    opacity: 1;
+    transform: none;
   }
 
   .pageActions {
@@ -374,6 +386,28 @@
 
   .shelf {
     gap: 0;
+  }
+
+  /* Vertical scrolling stays with the page; horizontal drags belong to the shelf swipe. */
+  .library {
+    position: relative;
+    touch-action: pan-y;
+  }
+
+  /* The shelf a drag reveals waits just past the current one, clipped with the page until it slides in. */
+  .peek {
+    position: absolute;
+    inset-block-start: 0;
+    inline-size: 100%;
+    pointer-events: none;
+  }
+
+  .peek[data-side="after"] {
+    inset-inline-start: 100%;
+  }
+
+  .peek[data-side="before"] {
+    inset-inline-end: 100%;
   }
 
   .shelfTitle {
@@ -457,6 +491,10 @@
 @media (prefers-reduced-motion: reduce) {
   .shelfTitle {
     animation: none;
+  }
+
+  .mobileTab::after {
+    transition: none;
   }
 
   .cardPoster img {

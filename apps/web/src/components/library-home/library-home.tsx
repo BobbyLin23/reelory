@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button as GlassButton } from "glisse";
 import { EyeOff, Search, Star } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import { Alert } from "@/components/arc/alert/alert";
@@ -31,6 +31,8 @@ import { client, orpc } from "@/utils/orpc";
 
 import { AddTitleDialog } from "./add-title-dialog";
 import { TitlePreview } from "./title-preview";
+import type { ShelfPeek } from "./use-shelf-swipe";
+import { useShelfSwipe } from "./use-shelf-swipe";
 
 import styles from "./library-home.module.css";
 
@@ -53,6 +55,14 @@ export interface LibraryItem {
 }
 
 const titlePath = (entry: LibraryItem) => `/title/${entry.mediaType}/${entry.tmdbId}`;
+
+/** The phone layout, which is also where a horizontal swipe changes the shelf. */
+const mobileQuery = "(max-width: 899px)";
+const subscribeMobile = (change: () => void) => {
+  const query = window.matchMedia(mobileQuery);
+  query.addEventListener("change", change);
+  return () => query.removeEventListener("change", change);
+};
 
 const kindLabel = (mediaType: MediaType, t: (key: "common.film" | "common.series") => string) =>
   t(mediaType === "movie" ? "common.film" : "common.series");
@@ -293,6 +303,53 @@ const PosterGrid = ({
   );
 };
 
+const Shelf = ({
+  entries,
+  hidden = false,
+  onPreview,
+  onUnwatch,
+  status,
+}: {
+  entries: LibraryItem[];
+  hidden?: boolean;
+  onPreview: (entry: LibraryItem) => void;
+  onUnwatch: (entry: LibraryItem) => void;
+  status: LibraryStatus;
+}) => {
+  const { locale, t } = useI18n();
+  const emptyStates: Record<LibraryStatus, { description: string; title: string }> = {
+    want: {
+      description: t("records.emptyWantDescription"),
+      title: t("records.emptyWantTitle"),
+    },
+    watched: {
+      description: t("records.emptyWatchedDescription"),
+      title: t("records.emptyWatchedTitle"),
+    },
+    watching: {
+      description: t("records.emptyWatchingDescription"),
+      title: t("records.emptyWatchingTitle"),
+    },
+  };
+  const headingId = hidden ? undefined : "records-shelf";
+
+  return (
+    <section aria-hidden={hidden || undefined} aria-labelledby={headingId} className={styles.shelf}>
+      <div key={status} className={styles.shelfTitle}>
+        <h2 className={styles.shelfHeading} id={headingId}>
+          {libraryStatusLabel(status, locale)}
+        </h2>
+        <span className={styles.shelfCount}>{t("count.titles", { count: entries.length })}</span>
+      </div>
+      {entries.length === 0 ? (
+        <EmptyState {...emptyStates[status]} />
+      ) : (
+        <PosterGrid entries={entries} onPreview={onPreview} onUnwatch={onUnwatch} />
+      )}
+    </section>
+  );
+};
+
 export const LibraryHome = () => {
   const { locale, t } = useI18n();
   const queryClient = useQueryClient();
@@ -311,7 +368,14 @@ export const LibraryHome = () => {
     }),
   );
   const statusParam = searchParams.get("status");
-  const status: LibraryStatus = isLibraryStatus(statusParam) ? statusParam : "want";
+  const statusFromUrl: LibraryStatus = isLibraryStatus(statusParam) ? statusParam : "want";
+  // A tap or swipe moves the shelf at once and lets the URL catch up; a sidebar link or the
+  // back button still moves it, because the URL stays the value every other surface reads.
+  const [pendingStatus, setPendingStatus] = useState<LibraryStatus | null>(null);
+  const status = pendingStatus ?? statusFromUrl;
+  useEffect(() => {
+    setPendingStatus(null);
+  }, [statusFromUrl]);
   const counts = libraryQuery.data?.counts ?? { want: 0, watched: 0, watching: 0 };
   const entries = libraryQuery.data?.entries ?? [];
   const visible = entries.filter((entry) => entry.status === status);
@@ -346,10 +410,25 @@ export const LibraryHome = () => {
     if (!isLibraryStatus(value)) {
       return;
     }
+    setPendingStatus(value);
     const next = new URLSearchParams(searchParams);
     next.set("status", value);
     setSearchParams(next, { replace: true });
   };
+
+  const mobile = useSyncExternalStore(
+    subscribeMobile,
+    () => window.matchMedia(mobileQuery).matches,
+    () => false,
+  );
+  const [peek, setPeek] = useState<ShelfPeek | null>(null);
+  const shelfSwipe = useShelfSwipe({
+    enabled: mobile,
+    onPeek: setPeek,
+    onStatusChange: changeStatus,
+    status,
+  });
+  const peekEntries = peek === null ? [] : entries.filter((entry) => entry.status === peek.status);
 
   const openPreview = (entry: LibraryItem) => {
     setPreview(entry);
@@ -442,41 +521,28 @@ export const LibraryHome = () => {
       </div>
     );
   }
-  const emptyStates: Record<LibraryStatus, { description: string; title: string }> = {
-    want: {
-      description: t("records.emptyWantDescription"),
-      title: t("records.emptyWantTitle"),
-    },
-    watched: {
-      description: t("records.emptyWatchedDescription"),
-      title: t("records.emptyWatchedTitle"),
-    },
-    watching: {
-      description: t("records.emptyWatchingDescription"),
-      title: t("records.emptyWatchingTitle"),
-    },
-  };
-
   return (
     <div className={styles.page}>
       {intro}
       <Skeleton label={t("records.loading")} lines={6} loading={libraryQuery.isPending}>
-        <div className={styles.library}>
-          <section aria-labelledby="records-shelf" className={styles.shelf}>
-            <div key={status} className={styles.shelfTitle}>
-              <h2 className={styles.shelfHeading} id="records-shelf">
-                {libraryStatusLabel(status, locale)}
-              </h2>
-              <span className={styles.shelfCount}>
-                {t("count.titles", { count: visible.length })}
-              </span>
+        <div className={styles.library} data-status={status} {...shelfSwipe}>
+          <Shelf
+            entries={visible}
+            status={status}
+            onPreview={openPreview}
+            onUnwatch={setUnwatchTarget}
+          />
+          {peek === null ? null : (
+            <div aria-hidden="true" className={styles.peek} data-side={peek.side} inert>
+              <Shelf
+                entries={peekEntries}
+                hidden
+                status={peek.status}
+                onPreview={openPreview}
+                onUnwatch={setUnwatchTarget}
+              />
             </div>
-            {visible.length === 0 ? (
-              <EmptyState {...emptyStates[status]} />
-            ) : (
-              <PosterGrid entries={visible} onPreview={openPreview} onUnwatch={setUnwatchTarget} />
-            )}
-          </section>
+          )}
         </div>
       </Skeleton>
       {preview === null ? null : (
