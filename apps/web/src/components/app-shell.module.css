@@ -178,113 +178,58 @@
   inset-inline: 0;
   bottom: 0;
   z-index: 20;
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  border-top: 1px solid var(--border);
-  background: var(--surface);
   padding-right: env(safe-area-inset-right, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
   padding-left: env(safe-area-inset-left, 0px);
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  container-type: inline-size;
 }
 
-.tabBar > .tabGlass {
-  position: absolute;
-  inset: 0;
-  display: none;
-  border-radius: inherit;
-  pointer-events: none;
-  --lg-glass: color-mix(in srgb, var(--dock-surface) 84%, transparent);
-  --lg-glass-dispersion: 0;
-  --lg-rim-shine: 0.5;
+.tabBarControl.tabBarControl {
+  width: 100%;
+  border-radius: 0;
+  --lg-tab-width: calc(
+    (100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) / 5
+  );
+  --lg-tab-width: calc(100cqw / 5);
+  --lg-tab-height: 52px;
+  --lg-tab-inset: 0px;
+  --lg-field-glass: var(--surface);
+  --lg-field-saturate: 1;
+  --lg-blur: 0px;
+  --lg-fill: var(--tone-sky);
+  --lg-tab-selected: var(--tone-sky);
+  --lg-foreground: var(--text-secondary);
 }
 
-.tabLink {
-  position: relative;
-  display: flex;
-  min-height: 3.5rem;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  padding: 6px 4px;
-  color: var(--text-secondary);
-  font-size: var(--text-xs);
-  line-height: 1.2;
-  text-decoration: none;
-}
-
-.tabLink[aria-current="page"] {
-  color: var(--accent-strong);
-  font-weight: 500;
-}
-
-.tabLink[aria-current="page"]::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 50%;
-  width: 1.5rem;
-  height: 2px;
-  border-radius: 0 0 2px 2px;
-  background: var(--accent);
-  transform: translateX(-50%);
-}
-
-@media (width < 900px) and (display-mode: standalone) {
-  .tabBar {
-    --dock-surface: var(--surface);
-    --dock-selection: color-mix(in srgb, var(--foreground) 9%, var(--surface));
-
-    right: calc(var(--space-4) + env(safe-area-inset-right, 0px));
-    bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
-    left: calc(var(--space-4) + env(safe-area-inset-left, 0px));
-    padding: var(--space-1);
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius-pill);
-    background: var(--dock-surface);
+/* The installed iPhone app floats the bar, as iOS 26 does. The head script marks the platform;
+   Android standalone keeps the flush bar. */
+@media (width < 900px) {
+  :global(html[data-ios-standalone]) .tabBar {
+    right: max(16px, env(safe-area-inset-right, 0px));
+    bottom: 21px;
+    left: max(16px, env(safe-area-inset-left, 0px));
+    display: flex;
+    justify-content: center;
+    padding: 0;
+    border-top: 0;
+    background: transparent;
   }
 
-  :global([data-theme="dark"]) .tabBar {
-    --dock-surface: color-mix(in srgb, var(--surface-raised) 90%, var(--foreground));
-    --dock-selection: var(--background);
+  :global(html[data-ios-standalone]) .tabBarControl.tabBarControl {
+    width: auto;
+    border-radius: calc(var(--lg-tab-height) / 2 + var(--lg-tab-inset));
+    --lg-tab-width: min(72px, calc((100vw - 40px) / 5));
+    --lg-tab-width: min(72px, calc((100cqw - 8px) / 5));
+    --lg-tab-inset: 4px;
+    --lg-field-glass: color-mix(in srgb, var(--surface-raised) 68%, transparent);
+    --lg-field-saturate: 1.95;
+    --lg-blur: 18px;
   }
 
-  .tabLink {
-    border-radius: var(--radius-pill);
-    color: var(--foreground);
-  }
-
-  .tabLink[aria-current="page"] {
-    background: var(--dock-selection);
-    color: var(--accent-strong);
-  }
-
-  .tabLink:not([aria-current="page"]) svg {
-    color: var(--text-secondary);
-  }
-
-  .tabLink[aria-current="page"]::before {
-    content: none;
-  }
-
-  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-    .tabBar {
-      background: transparent;
-    }
-
-    .tabBar > .tabGlass {
-      display: block;
-    }
-  }
-
-  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
-    .tabBar {
-      background: var(--dock-surface);
-    }
-
-    .tabBar > .tabGlass {
-      display: none;
-    }
+  :global(html[data-ios-standalone][data-theme="dark"]) .tabBarControl.tabBarControl {
+    --lg-field-glass: color-mix(in srgb, var(--surface-raised) 64%, transparent);
   }
 }
 

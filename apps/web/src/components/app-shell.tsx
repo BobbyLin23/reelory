@@ -1,9 +1,9 @@
 import "glisse/styles.css";
 import { useClerk, useUser } from "@clerk/react-router";
-import { Button, Glass } from "glisse";
+import { Button, Glass, TabBar } from "glisse";
 import { ArrowLeft, ChartNoAxesColumn, Compass, House, ListVideo, Settings } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import type { ComponentProps, CSSProperties, ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router";
 
 import { UserMenu } from "@/components/arc/user-menu/user-menu";
@@ -16,17 +16,59 @@ import type { MessageKey } from "@/i18n/messages";
 import styles from "./app-shell.module.css";
 
 const destinations = [
-  { end: true, icon: House, label: "nav.records", to: "/" },
-  { end: false, icon: Compass, label: "nav.discover", to: "/discover" },
-  { end: false, icon: ListVideo, label: "nav.lists", to: "/lists" },
-  { end: false, icon: ChartNoAxesColumn, label: "nav.stats", to: "/stats" },
-  { end: false, icon: Settings, label: "nav.settings", to: "/settings" },
+  { end: true, icon: House, label: "nav.records", to: "/", value: "records" },
+  { end: false, icon: Compass, label: "nav.discover", to: "/discover", value: "discover" },
+  { end: false, icon: ListVideo, label: "nav.lists", to: "/lists", value: "lists" },
+  { end: false, icon: ChartNoAxesColumn, label: "nav.stats", to: "/stats", value: "stats" },
+  { end: false, icon: Settings, label: "nav.settings", to: "/settings", value: "settings" },
 ] as const satisfies readonly {
   to: string;
   label: MessageKey;
   icon: typeof House;
   end: boolean;
+  value: string;
 }[];
+
+/** The section a path belongs to. A title page belongs to none, so it keeps the tab it was opened from. */
+const sectionFor = (pathname: string): string | null => {
+  if (pathname === "/") {
+    return "records";
+  }
+  if (pathname.startsWith("/discover")) {
+    return "discover";
+  }
+  if (pathname.startsWith("/lists")) {
+    return "lists";
+  }
+  if (pathname.startsWith("/stats")) {
+    return "stats";
+  }
+  if (pathname.startsWith("/settings")) {
+    return "settings";
+  }
+  return null;
+};
+
+function useSectionTab(pathname: string) {
+  const current = sectionFor(pathname);
+  const [last, setLast] = useState(() => current ?? "records");
+
+  useEffect(() => {
+    if (current) {
+      setLast(current);
+    }
+  }, [current]);
+
+  return current ?? last;
+}
+
+/** Glisse passes `href`; React Router's Link takes `to`. */
+const TabLink = ({
+  href,
+  ...props
+}: { href: string } & Omit<ComponentProps<typeof Link>, "to" | "href">) => (
+  <Link to={href} {...props} />
+);
 
 /** Next-themes and Clerk both resolve after hydration, so their controls wait for the effect to keep the first render stable. */
 function useHydrated() {
@@ -42,21 +84,6 @@ function useHydrated() {
 /** The library sidebar belongs to the screens that browse the library; everything else keeps the wider pane. */
 const libraryPaths = (pathname: string) =>
   pathname === "/" || pathname === "/lists" || pathname.startsWith("/lists/");
-
-function DestinationLinks({ className, iconSize = 18 }: { className: string; iconSize?: number }) {
-  const { t } = useI18n();
-
-  return (
-    <>
-      {destinations.map(({ to, label, icon: Icon, end }) => (
-        <NavLink key={to} to={to} end={end} className={className}>
-          <Icon aria-hidden="true" size={iconSize} strokeWidth={1.75} />
-          <span>{t(label)}</span>
-        </NavLink>
-      ))}
-    </>
-  );
-}
 
 function RailNav() {
   const { t } = useI18n();
@@ -85,14 +112,27 @@ function RailNav() {
   );
 }
 
-function TabBar() {
+function MobileTabBar() {
   const { t } = useI18n();
+  const { pathname } = useLocation();
+  const value = useSectionTab(pathname);
+  const items = destinations.map(({ to, label, icon: Icon, value: tabValue }) => ({
+    value: tabValue,
+    href: to,
+    label: t(label),
+    icon: <Icon aria-hidden="true" strokeWidth={1.75} />,
+  }));
 
   return (
-    <nav aria-label={t("nav.primary")} className={styles.tabBar}>
-      <Glass aria-hidden="true" className={styles.tabGlass} variant="regular" />
-      <DestinationLinks className={styles.tabLink} iconSize={20} />
-    </nav>
+    <div className={styles.tabBar}>
+      <TabBar
+        aria-label={t("nav.primary")}
+        className={styles.tabBarControl}
+        items={items}
+        link={TabLink}
+        value={value}
+      />
+    </div>
   );
 }
 
@@ -237,7 +277,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className={styles.container}>{children}</div>
         </main>
       </div>
-      <TabBar />
+      <MobileTabBar />
     </div>
   );
 }
