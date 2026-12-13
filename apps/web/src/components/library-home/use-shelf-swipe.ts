@@ -1,5 +1,9 @@
 import { useRef } from "react";
-import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
+import type {
+  MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent,
+  RefObject,
+} from "react";
 
 import type { LibraryStatus } from "@/utils/media";
 import { LIBRARY_STATUSES } from "@/utils/media";
@@ -29,6 +33,7 @@ interface ShelfDrag {
   locked: "x" | "y" | null;
   offset: number;
   pointerId: number;
+  surface: HTMLDivElement;
   width: number;
 }
 
@@ -60,11 +65,14 @@ const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)"
  */
 export const useShelfSwipe = ({
   enabled,
+  shelfRef,
   status,
   onPeek,
   onStatusChange,
 }: {
   enabled: boolean;
+  /** The shelf that slides; the handles are spread on the page around it, so the empty space below it swipes too. */
+  shelfRef: RefObject<HTMLDivElement | null>;
   status: LibraryStatus;
   onPeek: (peek: ShelfPeek | null) => void;
   onStatusChange: (status: LibraryStatus) => void;
@@ -153,7 +161,11 @@ export const useShelfSwipe = ({
     gesture.current += 1;
     stop();
     swallowClick.current = false;
-    const element = event.currentTarget;
+    const element = shelfRef.current;
+    if (element === null) {
+      swipe.current = null;
+      return;
+    }
     reset(element);
     // Desktop keeps its own navigation, so the gesture only tracks on the phone layout.
     swipe.current =
@@ -164,6 +176,7 @@ export const useShelfSwipe = ({
             locked: null,
             offset: 0,
             pointerId: event.pointerId,
+            surface: event.currentTarget,
             width: element.getBoundingClientRect().width || window.innerWidth,
           }
         : null;
@@ -185,7 +198,7 @@ export const useShelfSwipe = ({
         return;
       }
       drag.locked = "x";
-      event.currentTarget.setPointerCapture(event.pointerId);
+      drag.surface.setPointerCapture(event.pointerId);
     }
     showPeek(peekFor(status, dx));
     const index = LIBRARY_STATUSES.indexOf(status);

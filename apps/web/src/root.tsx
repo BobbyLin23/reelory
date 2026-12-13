@@ -15,6 +15,7 @@ import {
   ScrollRestoration,
   useRouteLoaderData,
 } from "react-router";
+import type { ShouldRevalidateFunction } from "react-router";
 
 import { clerkZh } from "@/i18n/clerk";
 import { statusErrorKey } from "@/i18n/errors";
@@ -33,6 +34,16 @@ export const middleware: Route.MiddlewareFunction[] = [clerkMiddleware()];
 
 export const loader = (args: Route.LoaderArgs) =>
   rootAuthLoader(args, ({ request }) => ({ locale: requestLocale(request) }));
+
+/**
+ * The shelf a Records page shows is only a search parameter, and nothing the root loader
+ * provides depends on it, so switching shelves must not fetch route data again.
+ */
+export const shouldRevalidate: ShouldRevalidateFunction = ({
+  currentUrl,
+  defaultShouldRevalidate,
+  nextUrl,
+}) => currentUrl.pathname !== nextUrl.pathname && defaultShouldRevalidate;
 
 interface RootData {
   locale?: Locale;

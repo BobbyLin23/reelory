@@ -40,6 +40,9 @@ export function createQueryClient() {
 
   const minute = 60_000;
   cache.setQueryDefaults(orpc.tmdb.key(), { gcTime: 30 * minute, staleTime: 15 * minute });
+  // The library changes only through this app, and every write invalidates it, so a short
+  // cache keeps coming back to Records from refetching shelves that are already loaded.
+  cache.setQueryDefaults(orpc.library.key(), { staleTime: minute });
   for (const feed of [
     orpc.tmdb.trending,
     orpc.tmdb.movie.nowPlaying,

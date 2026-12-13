@@ -279,8 +279,11 @@
 @media (max-width: 899px) {
   .page {
     gap: var(--space-5);
-    /* The shelf slides past its own width while settling, so the page lends it the room. */
+    /* The page itself is the swipe surface, so it reaches the bottom of the screen even when the shelf is short. */
+    min-block-size: calc(100dvh - var(--page-pad-block-start) - var(--page-pad-block-end));
+    align-content: start;
     overflow-x: clip;
+    touch-action: pan-y;
   }
 
   .pageHeader {
@@ -388,10 +391,9 @@
     gap: 0;
   }
 
-  /* Vertical scrolling stays with the page; horizontal drags belong to the shelf swipe. */
+  /* The shelf slides within the page, which owns the gesture. */
   .library {
     position: relative;
-    touch-action: pan-y;
   }
 
   /* The shelf a drag reveals waits just past the current one, clipped with the page until it slides in. */

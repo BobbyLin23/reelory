@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { assert, asyncProperty, integer, string } from "fast-check";
 import { Window } from "happy-dom";
-import { act, useState } from "react";
+import { act, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { createMemoryRouter, RouterProvider } from "react-router";
 
@@ -38,10 +38,17 @@ const ShelfSwipeHarness = ({ enabled = true }: { enabled?: boolean }) => {
   const [status, setStatus] = useState<LibraryStatus>("want");
   const [peek, setPeek] = useState<ShelfPeek | null>(null);
   const [clicks, setClicks] = useState(0);
-  const swipe = useShelfSwipe({ enabled, onPeek: setPeek, onStatusChange: setStatus, status });
+  const shelf = useRef<HTMLDivElement>(null);
+  const swipe = useShelfSwipe({
+    enabled,
+    onPeek: setPeek,
+    onStatusChange: setStatus,
+    shelfRef: shelf,
+    status,
+  });
 
   return (
-    <div data-shelf {...swipe}>
+    <div data-shelf ref={shelf} {...swipe}>
       <button data-card type="button" onClick={() => setClicks((count) => count + 1)}>
         Card
       </button>

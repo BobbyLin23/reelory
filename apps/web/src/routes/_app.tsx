@@ -1,5 +1,6 @@
 import { getAuth } from "@clerk/react-router/server";
 import { Outlet, redirect } from "react-router";
+import type { ShouldRevalidateFunction } from "react-router";
 
 import { AppShell } from "@/components/app-shell";
 import { toPagePath } from "@/utils/page-path";
@@ -17,6 +18,13 @@ export const loader = async (args: Route.LoaderArgs) => {
 
   return null;
 };
+
+/** A shelf change is a search parameter change; the signed-in check has nothing new to do. */
+export const shouldRevalidate: ShouldRevalidateFunction = ({
+  currentUrl,
+  defaultShouldRevalidate,
+  nextUrl,
+}) => currentUrl.pathname !== nextUrl.pathname && defaultShouldRevalidate;
 
 export default function AppLayout() {
   return (

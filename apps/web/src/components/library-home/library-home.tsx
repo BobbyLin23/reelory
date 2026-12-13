@@ -228,10 +228,12 @@ const TitleMeta = ({ entry }: { entry: LibraryItem }) => {
 };
 
 const PosterGrid = ({
+  enter = true,
   entries,
   onPreview,
   onUnwatch,
 }: {
+  enter?: boolean;
   entries: LibraryItem[];
   onPreview: (entry: LibraryItem) => void;
   onUnwatch: (entry: LibraryItem) => void;
@@ -243,7 +245,7 @@ const PosterGrid = ({
       {entries.map((entry, index) => {
         const original = originalTitleOf(entry.title, entry.originalTitle);
         return (
-          <StaggerItem index={index} key={entry.id}>
+          <StaggerItem enter={enter} index={index} key={entry.id}>
             <div className={styles.cardWrap}>
               <Link
                 aria-haspopup={entry.status === "want" ? undefined : "dialog"}
@@ -304,12 +306,14 @@ const PosterGrid = ({
 };
 
 const Shelf = ({
+  enter = true,
   entries,
   hidden = false,
   onPreview,
   onUnwatch,
   status,
 }: {
+  enter?: boolean;
   entries: LibraryItem[];
   hidden?: boolean;
   onPreview: (entry: LibraryItem) => void;
@@ -344,7 +348,7 @@ const Shelf = ({
       {entries.length === 0 ? (
         <EmptyState {...emptyStates[status]} />
       ) : (
-        <PosterGrid entries={entries} onPreview={onPreview} onUnwatch={onUnwatch} />
+        <PosterGrid enter={enter} entries={entries} onPreview={onPreview} onUnwatch={onUnwatch} />
       )}
     </section>
   );
@@ -422,10 +426,12 @@ export const LibraryHome = () => {
     () => false,
   );
   const [peek, setPeek] = useState<ShelfPeek | null>(null);
+  const shelfRef = useRef<HTMLDivElement>(null);
   const shelfSwipe = useShelfSwipe({
     enabled: mobile,
     onPeek: setPeek,
     onStatusChange: changeStatus,
+    shelfRef,
     status,
   });
   const peekEntries = peek === null ? [] : entries.filter((entry) => entry.status === peek.status);
@@ -522,11 +528,12 @@ export const LibraryHome = () => {
     );
   }
   return (
-    <div className={styles.page}>
+    <div className={styles.page} {...shelfSwipe}>
       {intro}
       <Skeleton label={t("records.loading")} lines={6} loading={libraryQuery.isPending}>
-        <div className={styles.library} data-status={status} {...shelfSwipe}>
+        <div className={styles.library} data-status={status} ref={shelfRef}>
           <Shelf
+            enter={peek?.status !== status}
             entries={visible}
             status={status}
             onPreview={openPreview}
@@ -535,6 +542,7 @@ export const LibraryHome = () => {
           {peek === null ? null : (
             <div aria-hidden="true" className={styles.peek} data-side={peek.side} inert>
               <Shelf
+                enter={false}
                 entries={peekEntries}
                 hidden
                 status={peek.status}

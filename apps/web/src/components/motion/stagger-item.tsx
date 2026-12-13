@@ -10,10 +10,13 @@ const MAX_STAGGER_INDEX = 8;
 export const StaggerItem = ({
   children,
   className,
+  enter = true,
   index,
 }: {
   children: ReactNode;
   className?: string;
+  /** Turn off for cards that were already on screen, such as the shelf a swipe just carried in. */
+  enter?: boolean;
   index: number;
 }) => {
   const reduceMotion = useReducedMotion();
@@ -22,7 +25,7 @@ export const StaggerItem = ({
     <motion.li
       className={className}
       initial={
-        reduceMotion
+        reduceMotion || !enter
           ? false
           : {
               filter: `blur(${motionTokens.blur.soft}px)`,

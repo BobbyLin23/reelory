@@ -1,4 +1,7 @@
 .shell {
+  /* Shared with pages that fill the visible area, such as the swipeable Records shelf. */
+  --page-pad-block-start: calc(var(--space-6) + env(safe-area-inset-top, 0px));
+  --page-pad-block-end: calc(5.5rem + env(safe-area-inset-bottom, 0px));
   display: flex;
   min-height: 100svh;
   flex-direction: column;
@@ -167,10 +170,8 @@
   width: 100%;
   max-width: 1320px;
   margin-inline: auto;
-  padding: calc(var(--space-6) + env(safe-area-inset-top, 0px))
-    max(var(--page-gutter), env(safe-area-inset-right, 0px))
-    calc(5.5rem + env(safe-area-inset-bottom, 0px))
-    max(var(--page-gutter), env(safe-area-inset-left, 0px));
+  padding: var(--page-pad-block-start) max(var(--page-gutter), env(safe-area-inset-right, 0px))
+    var(--page-pad-block-end) max(var(--page-gutter), env(safe-area-inset-left, 0px));
 }
 
 .tabBar {
@@ -261,13 +262,13 @@
   }
 
   /* Home on a phone is the library itself: its header carries the status tabs and actions. */
-  .shell[data-home] .container {
-    padding-top: 0;
+  .shell[data-home] {
+    --page-pad-block-start: 0px;
   }
 
   /* A title's content clears the floating control, while the artwork below still bleeds underneath it. */
-  .shell[data-back] .container {
-    padding-top: calc(var(--space-6) + 3.5rem + env(safe-area-inset-top, 0px));
+  .shell[data-back] {
+    --page-pad-block-start: calc(var(--space-6) + 3.5rem + env(safe-area-inset-top, 0px));
   }
 }
 
