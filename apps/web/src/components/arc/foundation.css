@@ -483,8 +483,8 @@
 
 /* Focus. Pointer focus never draws a ring (product decision). Keyboard focus (:focus-visible) draws a subtle accent outline, so keyboard users
    can always see where they are (WCAG 2.4.7). Left out of the outline: text fields, which match :focus-visible on a mouse click too and show
-   focus with their border and caret; menu items and listbox options, whose highlight fill marks the keyboard position; and tabindex="-1"
-   targets (dialog panels, regions) that only receive focus from script.
+   focus with their border and caret; Glisse's native selects, whose glass field handles its own focus; menu items and listbox options,
+   whose highlight fill marks the keyboard position; and tabindex="-1" targets (dialog panels, regions) that only receive focus from script.
    Tune it on :root or any element, no !important needed:
      --focus-outline           color (default: the accent, softened); set transparent to hide it
      --focus-outline-width     default 2px
@@ -503,6 +503,7 @@
     [type="submit"]
   ),
   textarea,
+  .lg-select > select,
   [contenteditable]:not([contenteditable="false"]),
   [role="menuitem"],
   [role="menuitemcheckbox"],
@@ -525,6 +526,7 @@
     [type="submit"]
   ),
   textarea,
+  .lg-select > select,
   [contenteditable]:not([contenteditable="false"]),
   [role="menuitem"],
   [role="menuitemcheckbox"],

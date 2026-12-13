@@ -40,6 +40,20 @@
   }
 }
 
+/* Glisse draws a pop-up button's glass across its wrapper but lets the native
+   select inside shrink to its text, so only that text opens the menu. Stretch
+   the select over the whole field; the chevron above it ignores pointer events. */
+.lg-select > select {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+/* This app draws no focus ring on its pop-up buttons, so remove Glisse's ring
+   for pointer and keyboard focus alike. The field keeps its resting rim. */
+.lg-select.lg-glass:has(select:focus-visible) {
+  outline: none;
+}
+
 /* The title hero bleeds to the edge of the content pane beside the nav rail. Its
    geometry lives in this first-paint sheet so a route stylesheet that arrives
    later can never inset the artwork for a frame. */
