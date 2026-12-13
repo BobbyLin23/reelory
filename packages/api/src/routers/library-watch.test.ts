@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { readdirSync, readFileSync } from "node:fs";
 
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
@@ -12,6 +13,7 @@ import { createTmdbClient } from "../tmdb/client";
 import { appRouter } from "./index";
 import type { AppRouterClient } from "./index";
 
+const migrations = new URL("../../../db/src/migrations/", import.meta.url);
 const miniflare = new Miniflare(
   convertV4MiniflareOptions({
     d1Databases: ["DB"],
@@ -34,18 +36,13 @@ let db: Context["db"];
 
 beforeAll(async () => {
   const d1 = await miniflare.getD1Database("DB");
-  const migrations = [
-    "20261119121921_melodic_satana",
-    "20261125094326_quick_giant_man",
-    "20261201020017_viewing_provider",
-    "20261206131826_rare_hannibal_king",
-  ].map((directory) =>
-    Bun.file(new URL(`../../../db/src/migrations/${directory}/migration.sql`, import.meta.url)),
-  );
-  const statements = (await Promise.all(migrations.map((migration) => migration.text()))).flatMap(
-    (sql) => sql.split("--> statement-breakpoint").map((statement) => statement.trim()),
-  );
-  await d1.batch(statements.map((sql) => d1.prepare(sql)));
+  const statements = readdirSync(migrations)
+    .toSorted()
+    .flatMap((directory) => {
+      const sql = readFileSync(new URL(`${directory}/migration.sql`, migrations), "utf-8");
+      return sql.split("--> statement-breakpoint").map((statement) => d1.prepare(statement.trim()));
+    });
+  await d1.batch(statements);
   db = createDb(d1);
 });
 

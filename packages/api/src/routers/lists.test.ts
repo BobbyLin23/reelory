@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { readdirSync, readFileSync } from "node:fs";
 
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import { RPCHandler } from "@orpc/server/fetch";
 import { createDb } from "@reelory/db";
-import { listItems } from "@reelory/db/schema";
+import { listItems, lists } from "@reelory/db/schema";
 import { eq } from "drizzle-orm";
 import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 
@@ -13,6 +14,7 @@ import { createTmdbClient } from "../tmdb/client";
 import { appRouter } from "./index";
 import type { AppRouterClient } from "./index";
 
+const migrations = new URL("../../../db/src/migrations/", import.meta.url);
 const miniflare = new Miniflare(
   convertV4MiniflareOptions({
     d1Databases: ["DB"],
@@ -35,20 +37,12 @@ let db: Context["db"];
 
 beforeAll(async () => {
   const d1 = await miniflare.getD1Database("DB");
-  const migrations = [
-    "../../../db/src/migrations/20261119121921_melodic_satana/migration.sql",
-    "../../../db/src/migrations/20261120070619_regular_post/migration.sql",
-    "../../../db/src/migrations/20261125094326_quick_giant_man/migration.sql",
-    "../../../db/src/migrations/20261201020017_viewing_provider/migration.sql",
-    "../../../db/src/migrations/20261206131826_rare_hannibal_king/migration.sql",
-  ];
-  const loaded = await Promise.all(
-    migrations.map(async (path) => {
-      const migration = await Bun.file(new URL(path, import.meta.url)).text();
-      return migration.split("--> statement-breakpoint").map((sql) => d1.prepare(sql.trim()));
-    }),
-  );
-  const statements = loaded.flat();
+  const statements = readdirSync(migrations)
+    .toSorted()
+    .flatMap((directory) => {
+      const sql = readFileSync(new URL(`${directory}/migration.sql`, migrations), "utf-8");
+      return sql.split("--> statement-breakpoint").map((statement) => d1.prepare(statement.trim()));
+    });
   await d1.batch(statements);
   db = createDb(d1);
 });
@@ -85,6 +79,7 @@ test("rejects unauthenticated requests to every list procedure", async () => {
     anonymous.lists.addItem({ ...tv, listId: id }),
     anonymous.lists.removeItem({ ...tv, listId: id }),
     anonymous.lists.reorder({ id, itemIds: [crypto.randomUUID()] }),
+    anonymous.lists.reorderLists({ ids: [id] }),
     anonymous.lists.forTitle(tv),
   ];
   for (const result of await Promise.allSettled(requests)) {
@@ -228,6 +223,78 @@ test("reorders a list, keeps it after reload, and shows the new order in the pre
   await alice.lists.addItem({ listId: list.id, mediaType: "movie", tmdbId: 6 });
   const appended = await alice.lists.get({ id: list.id });
   expect(appended.items.map(({ tmdbId }) => tmdbId)).toEqual([5, 4, 3, 2, 1, 6]);
+});
+
+test("reorders the lists themselves and leaves the titles inside them in place", async () => {
+  const alice = rpc("lists-overview-order");
+  const first = await alice.lists.create({ name: "First" });
+  const second = await alice.lists.create({ name: "Second" });
+  const third = await alice.lists.create({ name: "Third" });
+
+  // Until the user arranges them, the newest list reads first.
+  const initial = await alice.lists.overview();
+  expect(initial.map(({ name }) => name)).toEqual(["Third", "Second", "First"]);
+
+  await alice.lists.addItem({ listId: second.id, mediaType: "movie", tmdbId: 1 });
+  await alice.lists.addItem({ listId: second.id, mediaType: "movie", tmdbId: 2 });
+  const before = await alice.lists.get({ id: second.id });
+  const titlesBefore = before.items.map(({ id }) => id);
+
+  expect(await alice.lists.reorderLists({ ids: [first.id, second.id, third.id] })).toEqual({
+    reordered: 3,
+  });
+
+  // A fresh client reads the saved arrangement rather than this caller's state.
+  const reloaded = rpc("lists-overview-order");
+  const reloadedOverview = await reloaded.lists.overview();
+  expect(reloadedOverview.map(({ name }) => name)).toEqual(["First", "Second", "Third"]);
+  const membership = await reloaded.lists.forTitle(movie);
+  expect(membership.map(({ name }) => name)).toEqual(["First", "Second", "Third"]);
+
+  const stored = await db.select().from(lists).where(eq(lists.userId, "lists-overview-order"));
+  expect(stored.map(({ name, position }) => `${name}:${position}`).toSorted()).toEqual([
+    "First:0",
+    "Second:1",
+    "Third:2",
+  ]);
+
+  const reordered = await alice.lists.get({ id: second.id });
+  expect(reordered.items.map(({ id }) => id)).toEqual(titlesBefore);
+  const arranged = await alice.lists.overview();
+  const summary = arranged.find(({ id }) => id === second.id);
+  expect(summary?.preview.map(({ tmdbId }) => tmdbId)).toEqual([1, 2]);
+
+  // A list created afterwards still reads first, as it did before lists were movable.
+  const fourth = await alice.lists.create({ name: "Fourth" });
+  const withFourth = await alice.lists.overview();
+  expect(withFourth.map(({ name }) => name)).toEqual(["Fourth", "First", "Second", "Third"]);
+  expect(
+    await alice.lists.reorderLists({ ids: [fourth.id, third.id, second.id, first.id] }),
+  ).toEqual({
+    reordered: 4,
+  });
+});
+
+test("rejects reordering to a stale or foreign set of lists", async () => {
+  const alice = rpc("lists-overview-guard");
+  const bob = rpc("lists-overview-guard-bob");
+  const first = await alice.lists.create({ name: "One" });
+  const second = await alice.lists.create({ name: "Two" });
+  await bob.lists.create({ name: "Bob's list" });
+
+  await expect(alice.lists.reorderLists({ ids: [first.id, first.id] })).rejects.toMatchObject({
+    code: "BAD_REQUEST",
+  });
+  // A list created in another tab is missing from this set.
+  await expect(alice.lists.reorderLists({ ids: [first.id] })).rejects.toMatchObject({
+    code: "BAD_REQUEST",
+  });
+  // Bob cannot arrange Alice's lists, and Alice's order stays as it was.
+  await expect(bob.lists.reorderLists({ ids: [second.id, first.id] })).rejects.toMatchObject({
+    code: "BAD_REQUEST",
+  });
+  const guarded = await alice.lists.overview();
+  expect(guarded.map(({ id }) => id)).toEqual([second.id, first.id]);
 });
 
 test("marks only titles on the caller's Watched shelf, and unwatching clears the mark", async () => {

@@ -28,6 +28,12 @@ const listName = z
 
 const ownedList = (userId: string, id: string) => and(eq(lists.id, id), eq(lists.userId, userId));
 
+/**
+ * The user's arrangement decides the order; equal positions fall back to the
+ * newest list, so an unordered account reads the same as before it could drag.
+ */
+const listOrder = [asc(lists.position), desc(lists.createdAt), desc(lists.id)];
+
 const requireOwnedList = async (db: Context["db"], userId: string, id: string) => {
   const list = await db.select().from(lists).where(ownedList(userId, id)).get();
   if (!list) {
@@ -54,15 +60,19 @@ export const listsRouter = {
       return { added: inserted !== undefined };
     }),
 
-  create: protectedProcedure
-    .input(z.object({ name: listName }))
-    .handler(({ context, input }) =>
-      context.db
-        .insert(lists)
-        .values({ name: input.name, userId: context.auth.userId })
-        .returning()
-        .get(),
-    ),
+  create: protectedProcedure.input(z.object({ name: listName })).handler(({ context, input }) =>
+    context.db
+      .insert(lists)
+      .values({
+        name: input.name,
+        // A new list reads first, ahead of the arrangement the user saved.
+        position: sql`(select coalesce(min(position), 0) - 1 from ${lists}
+            where ${lists.userId} = ${context.auth.userId})`,
+        userId: context.auth.userId,
+      })
+      .returning()
+      .get(),
+  ),
 
   // Items cascade from the list; library entries and watch records are unrelated rows.
   delete: protectedProcedure.input(z.object({ id: listId })).handler(async ({ context, input }) => {
@@ -91,7 +101,7 @@ export const listsRouter = {
         ),
       )
       .where(eq(lists.userId, context.auth.userId))
-      .orderBy(desc(lists.createdAt), desc(lists.id));
+      .orderBy(...listOrder);
 
     return rows.map((row) => ({
       hasTitle: row.itemId !== null,
@@ -134,8 +144,9 @@ export const listsRouter = {
     };
   }),
 
-  // Every list belongs to one user. Titles stay in the order they were added, and
-  // the preview repeats that order so a collage shows the first four additions.
+  // Every list belongs to one user, in the order the user arranged them. Titles
+  // inside a list stay in the order they were added, and the preview repeats that
+  // order so a collage shows the first four additions.
   overview: protectedProcedure.handler(({ context }): Promise<ListSummary[]> =>
     context.db
       .select({
@@ -154,7 +165,7 @@ export const listsRouter = {
       })
       .from(lists)
       .where(eq(lists.userId, context.auth.userId))
-      .orderBy(desc(lists.createdAt), desc(lists.id))
+      .orderBy(...listOrder)
       .all(),
   ),
 
@@ -221,6 +232,40 @@ export const listsRouter = {
       if (reordered.length === 0) {
         throw new ORPCError("BAD_REQUEST", {
           message: "The list changed. Reload it and try again.",
+        });
+      }
+      return { reordered: reordered.length };
+    }),
+
+  // The client sends every list id in its new order, so one write decides the
+  // whole arrangement. A list added or removed in another tab fails instead of
+  // saving an order over lists the caller never saw.
+  reorderLists: protectedProcedure
+    .input(z.object({ ids: z.array(listId).min(1) }))
+    .handler(async ({ context, input }) => {
+      const givenIds = new Set(input.ids);
+      if (givenIds.size !== input.ids.length) {
+        throw new ORPCError("BAD_REQUEST", {
+          message: "Your lists changed. Reload them and try again.",
+        });
+      }
+
+      // Equal cardinality plus no missing id proves these are the caller's lists.
+      // Both checks read the same snapshot that applies the order.
+      const reordered = await context.db.all<{ id: string }>(sql`
+        with desired as (select key as position, value as id from json_each(${JSON.stringify(input.ids)})),
+        current as materialized (select id from ${lists} where user_id = ${context.auth.userId})
+        update ${lists}
+        set position = desired.position
+        from desired
+        where ${lists.userId} = ${context.auth.userId} and ${lists.id} = desired.id
+          and (select count(*) from current) = ${givenIds.size}
+          and not exists (select id from desired except select id from current)
+        returning id
+      `);
+      if (reordered.length === 0) {
+        throw new ORPCError("BAD_REQUEST", {
+          message: "Your lists changed. Reload them and try again.",
         });
       }
       return { reordered: reordered.length };

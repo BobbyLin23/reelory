@@ -108,6 +108,8 @@ export const userPreferences = sqliteTable("user_preferences", {
   userId: text("user_id").primaryKey(),
 });
 
+// Lists sit in the order the user dragged them into. Existing rows share
+// position 0, where creation date decides, and a new list goes above them all.
 export const lists = sqliteTable(
   "lists",
   {
@@ -119,9 +121,13 @@ export const lists = sqliteTable(
       .primaryKey()
       .$defaultFn(() => crypto.randomUUID()),
     name: text("name").notNull(),
+    position: integer("position").notNull().default(0),
     userId: text("user_id").notNull(),
   },
-  (table) => [index("lists_user_id_idx").on(table.userId)],
+  (table) => [
+    index("lists_user_id_idx").on(table.userId),
+    index("lists_user_position_idx").on(table.userId, table.position),
+  ],
 );
 
 export const listItems = sqliteTable(
