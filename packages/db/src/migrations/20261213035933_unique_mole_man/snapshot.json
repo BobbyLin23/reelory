@@ -2,9 +2,7 @@
   "version": "7",
   "dialect": "sqlite",
   "id": "238d2d59-b04c-4114-a9b9-d5ed7da06105",
-  "prevIds": [
-    "73b51379-dd24-4949-8b48-5ca6565f88d8"
-  ],
+  "prevIds": ["73b51379-dd24-4949-8b48-5ca6565f88d8"],
   "ddl": [
     {
       "name": "library_entries",
@@ -569,13 +567,9 @@
     {
       "table": "list_items",
       "name": "fk_list_items_list_id_lists_id_fk",
-      "columns": [
-        "list_id"
-      ],
+      "columns": ["list_id"],
       "tableTo": "lists",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "nameExplicit": false,
@@ -584,45 +578,35 @@
     {
       "table": "library_entries",
       "name": "library_entries_pk",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "list_items",
       "name": "list_items_pk",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "lists",
       "name": "lists_pk",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "user_preferences",
       "name": "user_preferences_pk",
-      "columns": [
-        "user_id"
-      ],
+      "columns": ["user_id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
     {
       "table": "watch_entries",
       "name": "watch_entries_pk",
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "entityType": "pks"
     },
