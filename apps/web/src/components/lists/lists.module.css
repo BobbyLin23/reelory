@@ -72,12 +72,59 @@
   list-style: none;
 }
 
+.listGrid > li {
+  position: relative;
+  min-width: 0;
+}
+
+.listGrid[data-reordering="true"] {
+  user-select: none;
+}
+
+/* The cover is the grab handle: a press travels into a drag, a plain tap opens the list. */
+.cover {
+  display: block;
+  border-radius: var(--radius-panel);
+  cursor: grab;
+  -webkit-touch-callout: none;
+}
+
+.listGrid > li[data-dragging="true"] {
+  z-index: 2;
+}
+
+.listGrid > li[data-dragging="true"] .cover {
+  cursor: grabbing;
+  box-shadow: var(--shadow-floating);
+}
+
+/* The dragged card supplies its own name and count at the drop slot. */
+.listGrid > li[data-target="true"] .listCardCopy {
+  visibility: hidden;
+}
+
+/* The cover the list would land on while dragging; an empty list has no collage. */
+.listGrid > li[data-target="true"] .cover {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .listCard {
   display: grid;
   min-width: 0;
   gap: var(--space-3);
   color: inherit;
   text-decoration: none;
+  animation: list-card-in var(--duration-standard) var(--ease-enter) backwards;
+  animation-delay: calc(var(--stagger-index, 0) * 35ms);
+}
+
+@keyframes list-card-in {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translateY(12px);
+  }
 }
 
 .listCardCopy {
@@ -495,7 +542,8 @@
   .backLink,
   .detailHeader,
   .titleLink,
-  .searchResults {
+  .searchResults,
+  .listCard {
     animation: none;
   }
 

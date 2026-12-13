@@ -159,6 +159,7 @@ const en = {
   "lists.loadingShort": "Loading",
   "lists.loadingTitle": "Loading title",
   "lists.moved": "Moved {title} to position {position} of {count}.",
+  "lists.movedList": "Moved {name} to position {position} of {count}.",
   "lists.nameFieldLabel": "List name",
   "lists.nameLabel": "Name",
   "lists.namePlaceholder": "Films to rewatch",
@@ -172,6 +173,11 @@ const en = {
   "lists.removeFrom": "Remove {title} from {list}",
   "lists.reorderError": "We could not save the new order. Check your connection and try again.",
   "lists.reorderHint": "Drag a title's poster to move it, or press the arrow keys.",
+  "lists.reorderListsError":
+    "We could not save the new list order. Check your connection and try again.",
+  "lists.reorderListsHint": "Drag a list's cover to move it, or press the arrow keys.",
+  "lists.reorderListsNote":
+    "Drag a cover to change the order of your lists. You can also focus a list and use the arrow keys.",
   "lists.reorderNote":
     "Drag a poster to change the order. You can also focus a title and use the arrow keys.",
   "lists.searchLabel": "Search films and series",
@@ -551,6 +557,7 @@ const zh: Record<MessageKey, Message> = {
   "lists.loadingShort": "加载中",
   "lists.loadingTitle": "正在加载作品",
   "lists.moved": "{title}已移到第 {position} 位，共 {count} 个作品。",
+  "lists.movedList": "{name}已移到第 {position} 位，共 {count} 个片单。",
   "lists.nameFieldLabel": "片单名称",
   "lists.nameLabel": "名称",
   "lists.namePlaceholder": "想重看的电影",
@@ -564,6 +571,9 @@ const zh: Record<MessageKey, Message> = {
   "lists.removeFrom": "从{list}中移除{title}",
   "lists.reorderError": "无法保存新顺序，请检查网络连接后重试。",
   "lists.reorderHint": "拖动作品海报可移动它，也可以使用方向键。",
+  "lists.reorderListsError": "无法保存片单的新顺序，请检查网络连接后重试。",
+  "lists.reorderListsHint": "拖动片单封面可移动它，也可以使用方向键。",
+  "lists.reorderListsNote": "拖动封面可调整片单顺序，也可以聚焦片单后使用方向键。",
   "lists.reorderNote": "拖动海报可调整顺序，也可以聚焦作品后使用方向键。",
   "lists.searchLabel": "搜索电影和剧集",
   "lists.searchPlaceholder": "Dune, Breaking Bad",
