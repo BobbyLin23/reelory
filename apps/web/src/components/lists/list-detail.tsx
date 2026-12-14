@@ -76,16 +76,20 @@ const TitleCard = ({
   drag,
   listName,
   onRemove,
+  position,
   title,
   titleRef,
+  total,
   removing,
 }: {
   drag: TitleDrag;
   listName: string;
   onRemove: () => void;
+  position: number;
   removing: boolean;
   title: ListTitle | null | undefined;
   titleRef: ListItemRef;
+  total: number;
 }) => {
   const { locale, t } = useI18n();
   const poster = tmdbImageUrl(title?.posterPath ?? null, "w500");
@@ -116,12 +120,18 @@ const TitleCard = ({
           >
             {poster === null ? null : <img alt="" draggable={false} src={poster} />}
           </span>
-          {titleRef.watched ? (
-            <Glass className={styles.watchedSign} variant="regular">
-              <Check aria-hidden="true" size={14} strokeWidth={2} />
-              <span>{t("lists.watched")}</span>
+          <div className={styles.posterBadges}>
+            <Glass className={styles.rank} variant="regular">
+              <span aria-hidden="true">{position}</span>
+              <span className="sr-only">{t("lists.position", { position, total })}</span>
             </Glass>
-          ) : null}
+            {titleRef.watched ? (
+              <Glass className={styles.watchedSign} variant="regular">
+                <Check aria-hidden="true" size={14} strokeWidth={2} />
+                <span>{t("lists.watched")}</span>
+              </Glass>
+            ) : null}
+          </div>
         </div>
         <span className={styles.titleCopy}>
           <span className={styles.cardTitle}>{titleName(title, locale)}</span>
@@ -490,9 +500,11 @@ const TitleGrid = ({
                   onPointerUp: pointerUp,
                 }}
                 listName={listName}
+                position={index + 1}
                 removing={removingKey === key}
                 title={titles.get(key)}
                 titleRef={titleRef}
+                total={items.length}
                 onRemove={() => onRemove(titleRef)}
               />
             </li>
