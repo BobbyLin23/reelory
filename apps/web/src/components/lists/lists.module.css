@@ -261,6 +261,9 @@
 }
 
 .poster {
+  /* The Watched badge wraps this in a plain block, so the tile must set its own box or the
+     inline span ignores the ratio and the image's own height rules the row. */
+  display: block;
   aspect-ratio: 2 / 3;
   overflow: hidden;
   border-radius: var(--radius-control);
