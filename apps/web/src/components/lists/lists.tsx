@@ -58,7 +58,7 @@ const Collage = ({
     <div aria-hidden="true" className={styles.collage}>
       {posters.map((src, index) => (
         <span className={styles.collageTile} key={index}>
-          {src === null ? null : <img alt="" src={src} />}
+          {src === null ? null : <img alt="" draggable={false} src={src} />}
         </span>
       ))}
     </div>
