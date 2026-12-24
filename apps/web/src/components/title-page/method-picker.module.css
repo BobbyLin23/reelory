@@ -1,0 +1,159 @@
+.field {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.label {
+  color: var(--foreground);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: var(--leading-body);
+}
+
+/* The glass trigger spans the field, and the field keeps its resting rim without a focus ring. */
+.anchor {
+  position: relative;
+  display: grid;
+  min-width: 0;
+}
+
+.trigger {
+  width: 100%;
+  justify-content: flex-start;
+  padding-inline-end: 12px;
+  --focus-outline: transparent;
+}
+
+/* Keep the trigger ring-free for keyboard focus like the Glisse select it replaces. */
+.field .trigger:focus-visible {
+  outline: none !important;
+}
+
+.value {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.value > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chevron {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin-left: auto;
+  color: var(--lg-muted, var(--text-muted));
+  transition: transform var(--duration-fast) var(--ease-standard);
+}
+
+.trigger[aria-expanded="true"] .chevron {
+  transform: rotate(180deg);
+}
+
+.popover {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + var(--space-2));
+  left: 0;
+  width: 100%;
+}
+
+/* Near the bottom of a phone the menu rises above the field and scrolls within the window. */
+.popover[data-side="top"] {
+  top: auto;
+  bottom: calc(100% + var(--space-2));
+}
+
+.panel {
+  box-sizing: border-box;
+  display: flex;
+  width: 100%;
+  max-height: min(20rem, 50vh);
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--radius-panel);
+  color: var(--lg-foreground, var(--foreground));
+  font-size: var(--lg-control-font, 0.875rem);
+  line-height: var(--leading-body);
+  scroll-padding-block: 6px;
+}
+
+.option {
+  display: flex;
+  width: 100%;
+  min-height: 36px;
+  box-sizing: border-box;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 6px 12px;
+  border: 0;
+  border-radius: calc(var(--radius-panel) - 6px);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--duration-instant) var(--ease-standard);
+}
+
+.option[aria-selected="true"] {
+  background: var(--lg-selection);
+  font-weight: 500;
+}
+
+.option[data-active],
+.option:active:not(:disabled) {
+  background: var(--lg-highlight);
+}
+
+.option[aria-selected="true"][data-active] {
+  background: linear-gradient(var(--lg-highlight), var(--lg-highlight)), var(--lg-selection);
+}
+
+.option:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+@media (pointer: coarse) {
+  .option {
+    min-height: 44px;
+  }
+}
+
+.optionLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.check {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron,
+  .option {
+    transition: none;
+  }
+}

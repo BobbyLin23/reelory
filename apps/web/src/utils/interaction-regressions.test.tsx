@@ -9,6 +9,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 
 import type { ShelfPeek } from "../components/library-home/use-shelf-swipe";
 import { useShelfSwipe } from "../components/library-home/use-shelf-swipe";
+import { MethodPicker } from "../components/title-page/method-picker";
 import { WatchDateField } from "../components/title-page/watch-date-field";
 import { I18nProvider } from "../i18n/i18n";
 import type { LibraryStatus } from "./media";
@@ -357,6 +358,89 @@ test("a horizontal drag moves the shelf while taps and vertical drags leave it",
       await pointer("pointerup", 150, 200);
       expect(status()).toBe("watching");
     } finally {
+      await act(() => root.unmount());
+      container.remove();
+    }
+  });
+});
+
+test("viewing method menu selects from the keyboard and closes before its dialog", async () => {
+  await withWindow(async (window) => {
+    const container = window.document.createElement("div");
+    window.document.body.append(container);
+    const root = createRoot(container as unknown as HTMLElement);
+    const changes: string[] = [];
+    const Harness = () => {
+      const [value, setValue] = useState("none");
+      return (
+        <MethodPicker
+          id="method"
+          items={[
+            { label: "Not specified", value: "none" },
+            { label: "Cinema", value: "cinema" },
+            { label: "Streaming", value: "streaming" },
+            { disabled: true, label: "Other", value: "other" },
+          ]}
+          label="Viewing method"
+          value={value}
+          onChange={(next) => {
+            changes.push(next);
+            setValue(next);
+          }}
+        />
+      );
+    };
+    let dialogEscapes = 0;
+    const onDialogKey = (event: { key: string }) => {
+      if (event.key === "Escape") {
+        dialogEscapes += 1;
+      }
+    };
+    window.document.addEventListener("keydown", onDialogKey, true);
+    try {
+      await act(() => root.render(<Harness />));
+      const trigger = container.querySelector<HTMLButtonElement>("#method");
+      if (!trigger) {
+        throw new Error("Viewing method picker did not mount");
+      }
+      const key = (name: string) =>
+        act(() => {
+          trigger.dispatchEvent(
+            new window.KeyboardEvent("keydown", {
+              bubbles: true,
+              cancelable: true,
+              key: name,
+            }),
+          );
+        });
+
+      await act(() => {
+        trigger.click();
+      });
+      expect(trigger.getAttribute("aria-expanded")).toBe("true");
+      expect(container.querySelector('[role="listbox"]')).not.toBeNull();
+      expect(container.querySelector("[data-active]")?.textContent).toBe("Not specified");
+
+      await key("ArrowDown");
+      expect(container.querySelector("[data-active]")?.textContent).toBe("Cinema");
+      await key("End");
+      expect(container.querySelector("[data-active]")?.textContent).toBe("Streaming");
+      await key("Enter");
+      expect(changes).toEqual(["streaming"]);
+      expect(trigger.getAttribute("aria-expanded")).toBe("false");
+      expect(trigger.textContent).toContain("Streaming");
+
+      await act(() => {
+        trigger.click();
+      });
+      expect(trigger.getAttribute("aria-expanded")).toBe("true");
+      await key("Escape");
+      expect(trigger.getAttribute("aria-expanded")).toBe("false");
+      expect(dialogEscapes).toBe(0);
+      await key("Escape");
+      expect(dialogEscapes).toBe(1);
+    } finally {
+      window.document.removeEventListener("keydown", onDialogKey, true);
       await act(() => root.unmount());
       container.remove();
     }

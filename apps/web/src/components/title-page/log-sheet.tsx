@@ -21,6 +21,7 @@ import {
 import { orpc } from "@/utils/orpc";
 
 import { LabelPicker } from "./label-picker";
+import { MethodPicker } from "./method-picker";
 import { ProviderPicker } from "./provider-picker";
 import type { ViewingProvider } from "./provider-picker";
 import { WatchDateField } from "./watch-date-field";
@@ -190,23 +191,19 @@ const LogForm = ({
           value={stars}
           onChange={setStars}
         />
-        <div className={styles.field}>
-          <label className={styles.fieldLabel} htmlFor={methodId}>
-            {t("log.viewingMethodLabel")}
-          </label>
-          <Select
-            id={methodId}
-            items={methodItems}
-            value={viewingMethod ?? none}
-            onValueChange={(value) => {
-              const method = VIEWING_METHODS.find((candidate) => candidate === value) ?? null;
-              setViewingMethod(method);
-              if (method !== "streaming") {
-                setViewingProvider(null);
-              }
-            }}
-          />
-        </div>
+        <MethodPicker
+          id={methodId}
+          items={methodItems}
+          label={t("log.viewingMethodLabel")}
+          value={viewingMethod ?? none}
+          onChange={(value) => {
+            const method = VIEWING_METHODS.find((candidate) => candidate === value) ?? null;
+            setViewingMethod(method);
+            if (method !== "streaming") {
+              setViewingProvider(null);
+            }
+          }}
+        />
         {viewingMethod === "streaming" && (
           <ProviderPicker
             label={t("log.viewingProviderLabel")}
